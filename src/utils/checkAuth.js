@@ -44,10 +44,14 @@ export function useCheckAuth() {
         } else {
           const params = new URLSearchParams(window.location.search);
           const next = params.get('next');
-          if (next) {
+          const permissions = res.data.user.permissions || [];
+          const salesOnlyLanding = !res.data.user.isOwner &&
+            !permissions.includes('dashboard:read') && !permissions.includes('dashboard:full') &&
+            ['salesorders:submit', 'salesorders:manage', 'salesorders:full'].some(permission => permissions.includes(permission));
+          if (next?.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && new URL(next, window.location.origin).origin === window.location.origin) {
             router.push(next);
           } else {
-            router.push('/dashboard');
+            router.push(salesOnlyLanding ? '/sales-orders' : '/dashboard');
           }
         }
       }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import useAuthz from '@/hooks/useAuthz';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
@@ -82,6 +83,7 @@ export default function DispatchOrderDetail() {
       <header className={`${panelClass} space-y-3`}>
         <div className="flex flex-wrap items-center gap-3"><h1 className="break-words text-2xl font-semibold">{order.reference}</h1><DispatchStatus status={status} /></div>
         <p className="font-medium">Vehicle {order.vehicleNo}</p>
+        {order.salesOrderId && can('salesorders:manage') && <Link className={actionClass} href={`/sales-orders/${order.salesOrderId}`}>View source sales order</Link>}
         {order.notes && <p className="whitespace-pre-wrap break-words text-sm text-secondary-text">{order.notes}</p>}
         <div className="max-w-lg"><LoadProgress scanned={order.scans?.length || 0} total={orderedUnits(order)} label="Truck loading progress" /></div>
         {status === 'ASSIGNED' && (order.scans?.length || 0) > 0 && (order.scans?.length || 0) === orderedUnits(order) && <p className="text-sm text-secondary-text">All labels scanned. Waiting for the dispatcher to complete the order and issue stock.</p>}

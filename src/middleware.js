@@ -27,6 +27,8 @@ function isStaticAsset(pathname) {
 // ---------- Route → Permission Map (extend as you add pages) ----------
 const ROUTE_PERM = [
   { route: '/dashboard', perm: 'dashboard:read' },
+  { route: '/sales-orders', perm: ['salesorders:submit', 'salesorders:manage'] },
+  { route: '/sales-orders/create', perm: 'salesorders:submit' },
   { route: '/inventory', perm: 'inventory:read' },
   { route: '/inventory/dispatch', perm: 'dispatch:manage' },
   { route: '/procurement', perm: 'procurement:read' },

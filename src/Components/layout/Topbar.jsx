@@ -39,7 +39,8 @@ const Topbar = ({ setOpen = () => { }, open }) => {
       if (response?.data?.accessTokenExpireAt) {
         setAccessTokenExpireAt(response.data.accessTokenExpireAt);
       }
-      window.location.replace('/dashboard');
+      // The authenticated login route picks the first route allowed for the new company.
+      window.location.replace('/login');
     } catch (error) {
       Toast.error(error?.response?.data?.message || 'Failed to switch company.');
     } finally {

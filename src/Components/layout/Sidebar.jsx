@@ -43,6 +43,7 @@ const Sidebar = ({ open, setOpen }) => {
   const fullsidebarList = useMemo(
     () => [
       { name: 'Dashboard', href: '/dashboard', icon: '📊', permission: 'dashboard:read' },
+      { name: 'Sales Orders', href: '/sales-orders', icon: '📋', permissionsAny: ['salesorders:submit', 'salesorders:manage'] },
       { name: 'Inventory', href: '/inventory', icon: '📦', permission: 'inventory:read' },
       { name: 'Items', href: '/items', icon: '📂', permission: 'items:read' },
       { name: 'Procurement', href: '/procurement', icon: '🛒', permission: 'procurement:read' },
@@ -63,7 +64,7 @@ const Sidebar = ({ open, setOpen }) => {
   // Filter once per permissions change; no console.log here to avoid noise on hover re-renders.
   const sidebarList = useMemo(() => {
     if (!isOwner && (!permissions || permissions.length === 0)) return [];
-    return fullsidebarList.filter(item => can(item.permission));
+    return fullsidebarList.filter(item => item.permissionsAny ? item.permissionsAny.some(perm => can(perm)) : can(item.permission));
   }, [fullsidebarList, permissions, can, isOwner]);
 
 
