@@ -17,7 +17,7 @@ export default function SalesOrders() {
   const { data, message, mutate } = useSalesData(office || submit ? `${endpoint}?${query}` : null);
   if (!office && !submit) return <p className="p-5">Sales order access is required.</p>;
   const orders = data?.orders || [];
-  return <section className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+  return <div className="space-y-5 flex flex-col gap-3">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold">{office ? 'Sales Orders' : 'My Sales Orders'}</h1>
         <p className="mt-1 text-sm">Confirmed customer orders and their dispatch status.</p></div>
@@ -45,5 +45,5 @@ export default function SalesOrders() {
       <button type="button" className={`${secondary} disabled:opacity-50`} disabled={!cursors.length} onClick={() => setCursors(current => current.slice(0, -1))}>Previous</button>
       <button type="button" className={`${secondary} disabled:opacity-50`} disabled={!data?.nextCursor} onClick={() => setCursors(current => [...current, data.nextCursor])}>Next</button>
     </nav>}
-  </section>;
+  </div>;
 }

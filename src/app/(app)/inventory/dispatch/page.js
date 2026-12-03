@@ -14,7 +14,7 @@ export default function OfficeDispatch() {
 
   if (!allowed) return <p className="p-4">Dispatch management access is required.</p>;
 
-  return <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+  return <div className="space-y-5 flex flex-col gap-3">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 className="text-2xl font-semibold">Dispatch orders</h1>
@@ -49,5 +49,5 @@ export default function OfficeDispatch() {
       </li>)}
     </ul>}
     {data?.length > 0 && <p className="text-xs text-secondary-text">Up to 100 recent orders. Progress refreshes every 15 seconds while this page is visible.</p>}
-  </main>;
+  </div>;
 }
