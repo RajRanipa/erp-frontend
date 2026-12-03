@@ -1,0 +1,99 @@
+'use client';
+
+import { useState } from 'react';
+import { useParams } from 'next/navigation';
+import useAuthz from '@/hooks/useAuthz';
+import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
+import { actionClass, DispatchBack, DispatchStatus, LoadProgress, orderedUnits, ordersEndpoint, panelClass, useDispatchData } from '../dispatch-ui';
+
+function Attribute({ label, children }) {
+  return <div className="flex flex-wrap items-baseline gap-x-2">
+    <dt className="text-secondary-text">{label}:</dt><dd className="font-medium">{children || 'Not recorded'}</dd>
+  </div>;
+}
+
+function ProductCard({ line, scans, status }) {
+  const product = line.product || {};
+  const attrs = new Map((product.attributes || []).map(row => [row.code, row]));
+  const raw = code => attrs.get(code)?.normalizedValue ?? attrs.get(code)?.valueNumber;
+  const display = (code, unit) => attrs.get(code)?.displayValue || (raw(code) != null ? `${raw(code)} ${attrs.get(code).unit || unit}` : '');
+  const dimensions = ['length', 'width', 'thickness'].map(raw);
+  const temperature = Number(raw('classification_temperature'));
+  const tempColor = temperature === 1425 ? 'bg-red-500/15 text-red-700 dark:text-red-300' : temperature === 1260 ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300' : 'bg-current/10';
+  const tempDisplay = display('classification_temperature', '°C');
+  const packing = line.packingLabels?.length ? line.packingLabels.join(' · ') : Array.isArray(line.packingLabels) && status === 'ASSIGNED' ? 'No matching stock' : 'Not recorded';
+  const name = line.name || product.name || 'Item';
+  const completed = status === 'COMPLETED';
+  return <article className={`${panelClass} min-w-0 space-y-4`}>
+    <h3 className="break-words text-lg font-semibold">{name}</h3>
+    <dl className="space-y-1.5 text-sm">
+      <Attribute label="Temperature">{tempDisplay && <span className={`rounded-full px-2 py-0.5 ${tempColor}`}>{tempDisplay}</span>}</Attribute>
+      <Attribute label="Density">{display('density', 'kg/m³')}</Attribute>
+      <Attribute label="Size">{dimensions.every(value => value != null && value !== '') ? `${dimensions.join(' × ')} ${attrs.get('length').unit || 'mm'}` : ''}</Attribute>
+      <Attribute label={completed ? 'Packing loaded' : 'Available packing'}>{packing}</Attribute>
+      {line.lotNo && <Attribute label="Requested lot">{line.lotNo}</Attribute>}
+    </dl>
+    <div className="space-y-2 border-t border-current/15 pt-3">
+      <p className="text-sm font-medium">Order quantity: {line.quantity} {product.baseUom || 'units'}{status === 'ASSIGNED' && <span className="ml-2 text-secondary-text">· {Math.max(0, line.quantity - scans.length)} left</span>}</p>
+      <LoadProgress scanned={scans.length} total={line.quantity} label={`Loading progress for ${name}`} />
+    </div>
+    {(line.sku || product.sku) && <p className="break-words text-xs text-secondary-text">SKU: {line.sku || product.sku}</p>}
+    {scans.length > 0 && <details className="border-t border-current/15 pt-2 text-sm">
+      <summary className="cursor-pointer font-medium">{completed ? 'Loaded' : 'Scanned'} serials ({scans.length})</summary>
+      <ul className="mt-2 grid gap-y-1 sm:grid-cols-2">{scans.map(scan => <li className="font-mono text-xs" key={scan.serialNo}>{scan.serialNo}</li>)}</ul>
+    </details>}
+  </article>;
+}
+
+export default function DispatchOrderDetail() {
+  const { id } = useParams();
+  const { can } = useAuthz();
+  const allowed = can('dispatch:manage');
+  const path = id ? `${ordersEndpoint}/${encodeURIComponent(id)}` : null;
+  const { data: order, error, refresh } = useDispatchData(path, allowed, true);
+  const [cancelled, setCancelled] = useState(null);
+  const [cancelError, setCancelError] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+  if (!allowed) return <p className="p-4">Dispatch management access is required.</p>;
+
+  const status = cancelled === id ? 'CANCELLED' : order?.status;
+  const scansByItem = new Map();
+  for (const scan of order?.scans || []) {
+    if (!scansByItem.has(scan.itemId)) scansByItem.set(scan.itemId, []);
+    scansByItem.get(scan.itemId).push(scan);
+  }
+  async function cancel() {
+    if (cancelling || !window.confirm('Cancel this dispatch order? It will no longer accept scans.')) return;
+    setCancelling(true);
+    setCancelError('');
+    try {
+      await apiClient.post(`${path}/cancel`, {});
+      setCancelled(id);
+      refresh();
+    } catch (cause) { setCancelError(getApiErrorMessage(cause)); }
+    finally { setCancelling(false); }
+  }
+
+  return <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+    <div className="flex flex-wrap justify-between gap-3"><DispatchBack /><button type="button" className={actionClass} onClick={refresh}>Refresh</button></div>
+    {error && <p role="alert" className="text-red-500">{error}</p>}
+    {!order && !error && <p role="status" className={panelClass}>Loading order…</p>}
+    {order && <>
+      <header className={`${panelClass} space-y-3`}>
+        <div className="flex flex-wrap items-center gap-3"><h1 className="break-words text-2xl font-semibold">{order.reference}</h1><DispatchStatus status={status} /></div>
+        <p className="font-medium">Vehicle {order.vehicleNo}</p>
+        {order.notes && <p className="whitespace-pre-wrap break-words text-sm text-secondary-text">{order.notes}</p>}
+        <div className="max-w-lg"><LoadProgress scanned={order.scans?.length || 0} total={orderedUnits(order)} label="Truck loading progress" /></div>
+        {status === 'ASSIGNED' && (order.scans?.length || 0) > 0 && (order.scans?.length || 0) === orderedUnits(order) && <p className="text-sm text-secondary-text">All labels scanned. Waiting for the dispatcher to complete the order and issue stock.</p>}
+      </header>
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Products to load</h2>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {(order.lines || []).map(line => <ProductCard key={line.itemId} line={line} scans={scansByItem.get(line.itemId) || []} status={status} />)}
+        </div>
+      </section>
+      {status === 'ASSIGNED' && <button type="button" className={`${actionClass} text-red-600 dark:text-red-400 disabled:opacity-50`} disabled={cancelling} onClick={cancel}>{cancelling ? 'Cancelling…' : 'Cancel order'}</button>}
+      {cancelError && <p role="alert" className="text-red-500">{cancelError}</p>}
+    </>}
+  </main>;
+}
