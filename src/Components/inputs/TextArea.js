@@ -13,6 +13,8 @@ const TextArea = forwardRef(({
   className = '',
   id,
   rows = 3,
+  maxLength,
+  disabled = false,
 }, ref) => {
   const [touched, setTouched] = useState(false);
 
@@ -40,6 +42,8 @@ const TextArea = forwardRef(({
           onChange={onChange}
           onBlur={() => setTouched(true)}
           required={required}
+          maxLength={maxLength}
+          disabled={disabled}
           ref={ref}
           rows={rows}
           className={cn(`block w-full rounded-lg border shadow-xs px-3 py-2 text-most-text focus:outline-none focus:border-0.5 focus:ring-3 focus:ring-blue-500/30 focus:border-blue-500 sm:text-sm resize-y

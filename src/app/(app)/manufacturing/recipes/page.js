@@ -1,5 +1,6 @@
 'use client';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
+import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 
 import { useCallback, useEffect, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
@@ -19,8 +20,7 @@ const emptyComponent = () => ({
 export default function ManufacturingRecipesPage() {
   const { can } = useAuthz();
   const [recipes, setRecipes] = useState([]);
-  const [outputs, setOutputs] = useState([]);
-  const [components, setComponents] = useState([]);
+  const [outputItem, setOutputItem] = useState(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     outputItemId: '',
@@ -31,22 +31,12 @@ export default function ManufacturingRecipesPage() {
     expectedYieldPercent: 100,
     components: [emptyComponent()],
   });
-  const selectedOutput = outputs.find(item => String(item._id) === String(form.outputItemId));
+  const selectedOutput = form.outputItemId === String(outputItem?._id) ? outputItem : null;
 
   const load = useCallback(async () => {
     try {
-      const [recipeResponse, outputResponse, componentResponse] = await Promise.all([
-        axiosInstance.get('/api/manufacturing/recipes'),
-        axiosInstance.get('/api/item-master/items', {
-          params: { status: 'active', manufacturable: 'true', limit: 100 },
-        }),
-        axiosInstance.get('/api/item-master/items', {
-          params: { status: 'active', consumable: 'true', limit: 100 },
-        }),
-      ]);
+      const recipeResponse = await axiosInstance.get('/api/manufacturing/recipes');
       setRecipes(recipeResponse.data || []);
-      setOutputs(outputResponse.data || []);
-      setComponents(componentResponse.data || []);
     } catch (error) {
       Toast.error(error?.response?.data?.message || 'Unable to load Recipes');
     }
@@ -132,16 +122,14 @@ export default function ManufacturingRecipesPage() {
       <form onSubmit={submit} className="space-y-5 rounded-xl border border-white-100 p-5">
         <h2 className="font-semibold">New recipe revision</h2>
         <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
-          <AdaptiveSelectInput
+          <ItemSelectInput
             label="Output Item"
             name="recipeOutput"
-            placeholder="Select output"
+            placeholder="Search manufacturable items"
             value={form.outputItemId}
             onChange={event => set('outputItemId', event.target.value)}
-            options={outputs.map(item => ({
-              value: item._id,
-              label: `${item.sku} · ${item.name}`,
-            }))}
+            filters={{ manufacturable: true }}
+            onItemChange={setOutputItem}
             required
           />
           <CustomInput
@@ -213,16 +201,13 @@ export default function ManufacturingRecipesPage() {
           )}
           {form.components.map((row, index) => (
             <div key={index} className="grid grid-cols-1 gap-x-3 rounded-lg border border-white-100 p-3 md:grid-cols-4">
-              <AdaptiveSelectInput
+              <ItemSelectInput
                 label="Item"
                 name={`component-${index}`}
-                placeholder="Select material"
+                placeholder="Search consumable materials"
                 value={row.itemId}
                 onChange={event => updateComponent(index, { itemId: event.target.value })}
-                options={components.map(item => ({
-                  value: item._id,
-                  label: `${item.sku} · ${item.name}`,
-                }))}
+                filters={{ consumable: true }}
                 required
               />
               <CustomInput

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
+import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
 import { useWarehouses } from '@/hooks/useWarehouses';
@@ -15,7 +16,6 @@ const requestKey = () =>
 export default function ChoppingBatchPage() {
   const { list: warehouses } = useWarehouses();
   const [sources, setSources] = useState([]);
-  const [outputs, setOutputs] = useState([]);
   const [inputs, setInputs] = useState([emptyInput()]);
   const [form, setForm] = useState({
     batchNo: '',
@@ -29,14 +29,11 @@ export default function ChoppingBatchPage() {
 
   const load = useCallback(async () => {
     try {
-      const [stockResponse, setupResponse, outputResponse] = await Promise.all([
+      const [stockResponse, setupResponse] = await Promise.all([
         axiosInstance.get('/api/inventory/stock', {
           params: { positiveOnly: 'true', limit: 200 },
         }),
         axiosInstance.get('/api/item-master/setup'),
-        axiosInstance.get('/api/item-master/items/options', {
-          params: { familyCode: 'CHOPPED_FIBRE' },
-        }),
       ]);
       const familyById = new Map(
         (setupResponse.data?.families || []).map(family => [String(family._id), family.code]),
@@ -66,7 +63,6 @@ export default function ChoppingBatchPage() {
           maxQuantity: row.available,
         }));
       setSources(stockSources);
-      setOutputs(outputResponse.data || []);
     } catch (error) {
       Toast.error(error?.response?.data?.message || 'Unable to load chopping stock');
     }
@@ -184,13 +180,13 @@ export default function ChoppingBatchPage() {
           onChange={event => setForm(current => ({ ...current, batchNo: event.target.value }))}
           required
         />
-        <AdaptiveSelectInput
+        <ItemSelectInput
           label="Output Chopped Fibre"
           name="choppedOutput"
-          placeholder="Select output grade"
+          placeholder="Search output grades"
           value={form.outputItemId}
           onChange={event => setForm(current => ({ ...current, outputItemId: event.target.value }))}
-          options={outputs}
+          filters={{ familyCode: 'CHOPPED_FIBRE' }}
           required
         />
         <AdaptiveSelectInput

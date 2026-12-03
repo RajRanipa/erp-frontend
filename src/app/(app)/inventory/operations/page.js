@@ -1,5 +1,6 @@
 'use client';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
+import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
@@ -9,7 +10,6 @@ import { Toast } from '@/Components/toast';
 import { axiosInstance } from '@/lib/axiosInstance';
 import { useWarehouses } from '@/hooks/useWarehouses';
 import { cn } from '@/utils/cn';
-import { mapItemOption } from '@/utils/FGP';
 import useAuthz from '@/hooks/useAuthz';
 import SerialLabels from '../components/SerialLabels';
 import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
@@ -22,6 +22,10 @@ const localDateTime = () => {
   return now.toISOString().slice(0, 16);
 };
 const isSerialized = item => Boolean(item?.trackingPolicy?.serialTracked);
+const inventoryItems = { inventory: true };
+const productionItems = { ...inventoryItems, manufacturable: true };
+const blanketItems = { ...inventoryItems, familyCode: 'BLANKET' };
+const packagingItems = { ...inventoryItems, itemClassCode: 'PACKAGING' };
 
 function parseUnitLines(value, defaultManufacturedAt) {
   const rows = String(value || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
@@ -48,7 +52,10 @@ export default function InventoryOperationsPage() {
   const canTransfer = can('inventory:transfer');
   const { list: warehouses } = useWarehouses();
   const [tab, setTab] = useState('MANUAL_PRODUCTION');
-  const [items, setItems] = useState([]);
+  const [itemById, setItemById] = useState(() => new Map());
+  const rememberItem = useCallback(item => {
+    if (item?._id) setItemById(current => new Map(current).set(String(item._id), item));
+  }, []);
   const [stock, setStock] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [gatewayRecovery, setGatewayRecovery] = useState({ records: [], total: 0 });
@@ -81,17 +88,13 @@ export default function InventoryOperationsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [itemResponse, stockResponse, contextResponse, recoveryResponse] = await Promise.all([
-        axiosInstance.get('/api/item-master/items', {
-          params: { status: 'active', inventory: 'true', limit: 200 },
-        }),
+      const [stockResponse, contextResponse, recoveryResponse] = await Promise.all([
         axiosInstance.get('/api/inventory/stock', { params: { limit: 200 } }),
         axiosInstance.get('/api/inventory/receipt-context').catch(() => ({ data: { campaigns: [] } })),
         canReceiveProduction
           ? axiosInstance.get('/api/inventory/gateway-recovery', { params: { limit: 100 } })
           : Promise.resolve({ data: { records: [], total: 0 } }),
       ]);
-      setItems(Array.isArray(itemResponse.data) ? itemResponse.data : []);
       setStock(Array.isArray(stockResponse.data) ? stockResponse.data : []);
       setCampaigns(contextResponse.data?.campaigns || []);
       setGatewayRecovery({
@@ -139,25 +142,12 @@ export default function InventoryOperationsPage() {
     }
   }, [campaigns]);
 
-  const itemById = useMemo(() => new Map(items.map(item => [String(item._id), item])), [items]);
-  const packagingItems = useMemo(
-    () => items.filter(item => item.itemClassId?.code === 'PACKAGING'),
-    [items],
-  );
-  const blanketItems = useMemo(
-    () => items.filter(item => item.familyId?.code === 'BLANKET'),
-    [items],
-  );
   const selectedReceiptItem = itemById.get(receipt.itemId);
   const selectedAdjustmentItem = itemById.get(adjustment.itemId);
   const selectedIssueItem = itemById.get(issue.itemId);
   const selectedTransferItem = itemById.get(transfer.itemId);
   const receiptIsSerialized = isSerialized(selectedReceiptItem);
   const warehouseOptions = warehouses.map(row => ({ value: String(row._id), label: row.name }));
-  const itemOptions = items.map(item => ({ value: String(item._id), label: mapItemOption(item) }));
-  const manufacturableItemOptions = items
-    .filter(item => item.capabilities?.manufacturable)
-    .map(item => ({ value: String(item._id), label: mapItemOption(item) }));
   const campaignOptions = campaigns.map(campaign => ({
     value: String(campaign._id),
     label: `${campaign.name} · Running`,
@@ -508,17 +498,17 @@ export default function InventoryOperationsPage() {
               ]}
               required
             />
-            <AdaptiveSelectInput
+            <ItemSelectInput
               label="Item"
               name="receiptItem"
-              placeholder="Select an item"
               value={receipt.itemId}
               onChange={event => setReceipt(current => ({
                 ...current, itemId: event.target.value, quantity: '', catchQuantity: '', unitLines: '',
               }))}
-              options={manufacturableItemOptions}
+              filters={productionItems}
+              selectedItem={selectedReceiptItem}
+              onItemChange={rememberItem}
               required
-              force
             />
             <AdaptiveSelectInput
               label="Warehouse"
@@ -715,7 +705,7 @@ export default function InventoryOperationsPage() {
             </p>
           </div>
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
-            <AdaptiveSelectInput
+            <ItemSelectInput
               label="Item"
               name="adjustmentItem"
               value={adjustment.itemId}
@@ -725,10 +715,10 @@ export default function InventoryOperationsPage() {
                 quantity: '',
                 catchQuantity: '',
               }))}
-              options={itemOptions}
-              placeholder="Select inventory item"
+              filters={inventoryItems}
+              selectedItem={selectedAdjustmentItem}
+              onItemChange={rememberItem}
               required
-              force
             />
             <AdaptiveSelectInput
               label="Warehouse"
@@ -870,14 +860,16 @@ export default function InventoryOperationsPage() {
         <form onSubmit={pack} className="space-y-5 rounded-xl border border-white-100 p-5">
           <h2 className="font-semibold">Pack or repack Blanket rolls</h2>
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
-            <AdaptiveSelectInput
+            <ItemSelectInput
               label="Blanket Item"
               name="packingItem"
               value={packing.itemId}
               onChange={event => setPacking(current => ({
                 ...current, itemId: event.target.value, fromPackingKey: 'UNPACKED', quantity: '',
               }))}
-              options={blanketItems.map(item => ({ value: String(item._id), label: `${item.sku} · ${item.name}` }))}
+              filters={blanketItems}
+              selectedItem={itemById.get(packing.itemId)}
+              onItemChange={rememberItem}
               required
             />
             <AdaptiveSelectInput
@@ -941,7 +933,7 @@ export default function InventoryOperationsPage() {
               const component = itemById.get(row.itemId);
               return (
                 <div key={index} className="grid grid-cols-1 gap-x-4 rounded-lg border border-white-100 p-3 md:grid-cols-3">
-                  <AdaptiveSelectInput
+                  <ItemSelectInput
                     label="Packing Item"
                     name={`packingItem-${index}`}
                     value={row.itemId}
@@ -950,7 +942,9 @@ export default function InventoryOperationsPage() {
                       components: current.components.map((line, rowIndex) =>
                         rowIndex === index ? { ...line, itemId: event.target.value } : line),
                     }))}
-                    options={packagingItems.map(item => ({ value: String(item._id), label: `${item.sku} · ${item.name}` }))}
+                    filters={packagingItems}
+                    selectedItem={component}
+                    onItemChange={rememberItem}
                     required
                   />
                   <CustomInput
@@ -994,11 +988,13 @@ export default function InventoryOperationsPage() {
               ]}
               required
             />
-            <AdaptiveSelectInput label="Item" name="issueItem" value={issue.itemId}
+            <ItemSelectInput label="Item" name="issueItem" value={issue.itemId}
               onChange={event => setIssue(current => ({
                 ...current, itemId: event.target.value, packingKey: '', quantity: '',
               }))}
-              options={itemOptions}
+              filters={inventoryItems}
+              selectedItem={selectedIssueItem}
+              onItemChange={rememberItem}
               required
             />
             <AdaptiveSelectInput label="Warehouse" name="issueWarehouse" value={issue.warehouseId}
@@ -1049,11 +1045,13 @@ export default function InventoryOperationsPage() {
             </p>
           </div>
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
-            <AdaptiveSelectInput label="Item" name="transferItem" value={transfer.itemId}
+            <ItemSelectInput label="Item" name="transferItem" value={transfer.itemId}
               onChange={event => setTransfer(current => ({
                 ...current, itemId: event.target.value, quantity: '',
               }))}
-              options={itemOptions}
+              filters={inventoryItems}
+              selectedItem={selectedTransferItem}
+              onItemChange={rememberItem}
               required
             />
             <AdaptiveSelectInput label="From Warehouse" name="transferFrom"

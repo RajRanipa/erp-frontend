@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
+import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
 import { useWarehouses } from '@/hooks/useWarehouses';
@@ -12,7 +13,6 @@ import { axiosInstance } from '@/lib/axiosInstance';
 export default function CreateProductionOrderPage() {
   const router = useRouter();
   const { list: warehouses } = useWarehouses();
-  const [items, setItems] = useState([]);
   const [recipes, setRecipes] = useState([]);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -25,13 +25,7 @@ export default function CreateProductionOrderPage() {
   });
 
   useEffect(() => {
-    Promise.all([
-      axiosInstance.get('/api/item-master/items', {
-        params: { status: 'active', manufacturable: 'true', limit: 100 },
-      }),
-      axiosInstance.get('/api/manufacturing/recipes', { params: { status: 'ACTIVE' } }),
-    ]).then(([itemResponse, recipeResponse]) => {
-      setItems(itemResponse.data || []);
+    axiosInstance.get('/api/manufacturing/recipes', { params: { status: 'ACTIVE' } }).then(recipeResponse => {
       setRecipes(recipeResponse.data || []);
     }).catch(error => {
       Toast.error(error?.response?.data?.message || 'Unable to load manufacturing setup');
@@ -72,20 +66,17 @@ export default function CreateProductionOrderPage() {
         </p>
       </div>
       <div className="grid grid-cols-1 gap-x-5 rounded-xl border border-white-100 p-5 md:grid-cols-2">
-        <AdaptiveSelectInput
+        <ItemSelectInput
           label="Output Item"
           name="outputItemId"
-          placeholder="Select manufacturable Item"
+          placeholder="Search manufacturable items"
           value={form.outputItemId}
           onChange={event => setForm(current => ({
             ...current,
             outputItemId: event.target.value,
             recipeId: '',
           }))}
-          options={items.map(item => ({
-            value: item._id,
-            label: `${item.sku} · ${item.name}`,
-          }))}
+          filters={{ manufacturable: true }}
           required
         />
         <AdaptiveSelectInput

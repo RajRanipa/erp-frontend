@@ -27,6 +27,7 @@ const CustomInput = ({
   autoFocus = false,
   min,
   max,
+  maxLength,
   step,
   onInpute,
 }) => {
@@ -84,6 +85,7 @@ const CustomInput = ({
           onChange={handleChange}
           onBlur={handleBlur}
           required={required}
+          maxLength={maxLength}
           readOnly={readOnly}
           disabled={disabled}
           autoComplete={autocomplete}

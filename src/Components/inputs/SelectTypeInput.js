@@ -6,6 +6,7 @@ import React, {
   memo,
   useRef,
   useMemo,
+  useId,
 } from 'react';
 import { cn } from '../../utils/cn';
 import { axiosInstance } from '@/lib/axiosInstance';
@@ -18,7 +19,7 @@ const normalizeOption = (item) => {
   if (item == null) return null;
   if (typeof item === 'string') return { label: item, value: item };
   if (typeof item === 'object') {
-    if ('label' in item && 'value' in item) return { label: String(item.label), value: String(item.value) };
+    if ('label' in item && 'value' in item) return { ...item, label: String(item.label), value: String(item.value) };
     if ('value' in item) return { label: String(item.value), value: String(item.value) };
     if ('name' in item && '_id' in item) return { label: String(item.name), value: String(item._id) };
     if ('name' in item && 'id' in item) return { label: String(item.name), value: String(item.id) };
@@ -109,12 +110,24 @@ const SelectTypeInput = ({
   autoFocus = false,
   inputLoading,
   icon,
+  renderOption,
+  onSearch,
+  remoteSearch = false,
+  searching = false,
+  explicitSelection = false,
+  emptyMessage,
+  inlineDropdown = false,
 }) => {
   // local UI only
   const [inputValue, setInputValue] = useState('');   // what user sees
-  const [options, setOptions] = useState(() => normalizeArray(optionsProp || []));
+  const [localOptions, setOptions] = useState(() => normalizeArray(optionsProp || []));
+  const remoteOptions = useMemo(() => remoteSearch ? normalizeArray(optionsProp) : [], [remoteSearch, optionsProp]);
+  const options = remoteSearch ? remoteOptions : localOptions;
   const [showOptions, setShowOptions] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(null);
+  const editing = useRef(false);
+  const syncedValue = useRef(null);
+  const listId = useId();
   const [loading, setLoading] = useState(inputLoading || false);
   const [fetching, setFetching] = useState(false);
   const [created, setCreated] = useState(false);
@@ -149,6 +162,7 @@ const SelectTypeInput = ({
       label: { name, value: labelText },
     });
   }, [onChange, name]);
+  const strictLabel = useCallback((opts, raw) => opts.find(option => option.value === raw)?.label || raw, []);
 
   useEffect(() => {
     if (touched && required && !value) {
@@ -161,6 +175,10 @@ const SelectTypeInput = ({
 
   const displayErr = (typeof err === 'string' && err.length) ? err : internalErr;
   const errorId = displayErr ? `${id || name}-error` : undefined;
+
+  useEffect(() => {
+    if (explicitSelection) inputRef.current?.setCustomValidity(required && !value ? `Select ${label || 'an option'}` : '');
+  }, [explicitSelection, required, value, inputRef, label]);
 
   // ------------ 1) fetch options once (and when api deps change) ------------
   const fetchOptions = useCallback(
@@ -203,16 +221,23 @@ const SelectTypeInput = ({
   );
 
   useEffect(() => {
+    if (remoteSearch) return;
     let ignore = false;
     fetchOptions('', ignore);
     return () => {
       ignore = true;
     };
-  }, [fetchOptions]);
+  }, [fetchOptions, remoteSearch]);
 
   // ------------ 2) parent -> inputValue sync (ONLY here) ------------
   useEffect(() => {
     const raw = value == null ? '' : String(value);
+    if (explicitSelection) {
+      if (syncedValue.current !== raw) editing.current = false;
+      syncedValue.current = raw;
+      if (!editing.current) setInputValue(strictLabel(options, raw));
+      return;
+    }
     if (!raw) {
       // empty value: clear input and reset guard
       setInputValue((prev) => (prev !== '' ? '' : prev));
@@ -237,27 +262,29 @@ const SelectTypeInput = ({
       emitChange?.(normalizedValue, nextLabel);
       // onChange?.({ target: { name, value: normalizedValue }, label: { name, value: nextLabel } });
     }
-  }, [value, options, findOptionByValueOrLabel, onChange, name, emitChange]);
+  }, [value, options, findOptionByValueOrLabel, onChange, name, emitChange, explicitSelection, strictLabel]);
 
   // ------------ 3) validation ------------
   useEffect(() => {
-    if (touched && required && !inputValue) {
+    if (touched && required && !(explicitSelection ? value : inputValue)) {
       setInternalErr(`${label || placeholder || name} is required`);
     } else {
       setInternalErr('');
     }
-  }, [touched, required, inputValue, label, placeholder, name]);
+  }, [touched, required, inputValue, label, placeholder, name, explicitSelection, value]);
 
   // ------------ 4) derived filtered options ------------
   const filteredOptions = useMemo(() => {
     if (fetching) return [];
+    if (remoteSearch) return searching ? [] : options.filter(option => !option.selectedOnly);
+    if (explicitSelection && (!showOptions || !editing.current)) return options;
     if (!inputValue) return options;
 
     const needle = inputValue.toLowerCase().trim();
 
     // 1. Filter out the non-matches first (your existing logic, slightly cleaned up)
     const matchedOptions = options.filter((opt) => {
-      const plainLabel = htmlToPlainForSearch(opt.label).toLowerCase();
+      const plainLabel = (opt.searchText ?? htmlToPlainForSearch(opt.label)).toLowerCase();
       return (
         needle.split(' ').every((w) => plainLabel.includes(w)) ||
         plainLabel.includes(needle)
@@ -284,20 +311,21 @@ const SelectTypeInput = ({
       // Priority 3: Leave as is (both are just partial includes in the middle of the word)
       return 0;
     });
-  }, [options, inputValue, fetching]);
+  }, [options, inputValue, fetching, remoteSearch, searching, explicitSelection, showOptions]);
 
   // ------------ helpers ------------
 
   const handleSelect = useCallback(
     (option) => {
-      const labelText = htmlToPlain(option.label, setInfo);
+      const labelText = renderOption || explicitSelection ? option.label : htmlToPlain(option.label, setInfo);
+      editing.current = false;
       setInputValue(labelText);
       setShowOptions(false);
       setHighlightedIndex(null);
       setCreated(false);
       emitChange(option.value, labelText);
     },
-    [emitChange]
+    [emitChange, renderOption, explicitSelection]
   );
 
   const handleFocus = useCallback(() => {
@@ -306,7 +334,8 @@ const SelectTypeInput = ({
     // Always open the dropdown on focus so the inline "Create" option can be shown
     setShowOptions(true);
     setHighlightedIndex(0);
-  }, [onFocus, readOnly, disabled]);
+    onSearch?.('');
+  }, [onFocus, onSearch, readOnly, disabled]);
 
   const handleBlur = useCallback(
     (e) => {
@@ -319,6 +348,12 @@ const SelectTypeInput = ({
 
       if (!allowCustomValue) {
         const v = value == null ? '' : String(value);
+        editing.current = false;
+        if (explicitSelection) {
+          setInputValue(strictLabel(options, v));
+          onBlur?.(e);
+          return;
+        }
         // console.log('v', v);
         if (!v) {
           // console.log('clearing input', clearBtnRef);
@@ -333,16 +368,19 @@ const SelectTypeInput = ({
 
       onBlur?.(e);
     },
-    [allowCustomValue, value, options, onBlur] // inputValue, selectedValue, err 
+    [allowCustomValue, value, options, onBlur, strictLabel, explicitSelection]
   );
 
   const handleChange = useCallback(
     (e) => {
       const val = e.target.value;
+      editing.current = true;
       setInputValue(val);
       setShowOptions(true);
       setHighlightedIndex(0);
 
+      onSearch?.(val);
+      if (explicitSelection) return;
       if (allowCustomValue) {
         emitChange(val, val);
       } else {
@@ -355,20 +393,22 @@ const SelectTypeInput = ({
         }
       }
     },
-    [allowCustomValue, options, emitChange]
+    [allowCustomValue, options, emitChange, onSearch, explicitSelection]
   );
 
   // clear from parent / button
 
   const clearSelection = useCallback(() => {
+    editing.current = false;
     setInputValue('');
     setShowOptions(false);
     setHighlightedIndex(null);
     setCreated(false);
     setInfo('');
     emitChange('', '');
+    onSearch?.('');
     if (required) inputRef.current.focus();
-  }, [emitChange, required, inputRef]);
+  }, [emitChange, required, inputRef, onSearch]);
 
 
   // create & save
@@ -412,6 +452,18 @@ const SelectTypeInput = ({
   const handleKeyDown = useCallback((e) => {
     const extra = shouldShowCreateButton ? 1 : 0;
     const listCount = filteredOptions.length + extra;
+    if (explicitSelection && showOptions && e.key === 'Enter') e.preventDefault();
+    if (explicitSelection && e.key === 'Escape') {
+      editing.current = false;
+      setInputValue(strictLabel(options, String(value ?? '')));
+      setShowOptions(false);
+      return;
+    }
+    if (explicitSelection && !showOptions && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      handleFocus();
+      return;
+    }
     if (!showOptions || listCount === 0) return;
 
     if (e.key === 'ArrowDown') {
@@ -441,7 +493,7 @@ const SelectTypeInput = ({
       }
     } else if (e.key === 'Escape') {
       setShowOptions(false);
-    } else if (e.key === 'Tab') {
+    } else if (e.key === 'Tab' && !explicitSelection) {
       if (showOptions) {
         if (highlightedIndex !== null) {
           // Check if it's the bottom Create button
@@ -456,7 +508,8 @@ const SelectTypeInput = ({
         setShowOptions(false);
       }
     }
-  }, [filteredOptions, highlightedIndex, showOptions, handleSelect, handleCreateAndSave, shouldShowCreateButton]);
+  }, [filteredOptions, highlightedIndex, showOptions, handleSelect, handleCreateAndSave, shouldShowCreateButton,
+    explicitSelection, options, strictLabel, value, handleFocus]);
 
 
 
@@ -498,6 +551,8 @@ const SelectTypeInput = ({
     listItemRefs.current = [];
   }, [filteredOptions, shouldShowCreateButton]);
 
+  const hasDropdownContent = filteredOptions.length > 0 || shouldShowCreateButton || searching || Boolean(emptyMessage);
+
   return (
     <div ref={rootRef} className={cn(`mb-5 w-full relative ${parent_className}`)}>
       {/* {loading || fetching  ? <Loading variant='skeleton' className='h-9' /> : */}
@@ -535,6 +590,12 @@ const SelectTypeInput = ({
             disabled={loading || disabled}
             aria-invalid={!!displayErr}
             aria-describedby={errorId}
+            aria-label={!label ? placeholder : undefined}
+            role={explicitSelection ? 'combobox' : undefined}
+            aria-autocomplete={explicitSelection ? 'list' : undefined}
+            aria-expanded={explicitSelection ? showOptions && hasDropdownContent : undefined}
+            aria-controls={explicitSelection && showOptions && hasDropdownContent ? listId : undefined}
+            aria-activedescendant={explicitSelection && showOptions && filteredOptions[highlightedIndex] ? `${listId}-${highlightedIndex}` : undefined}
             className={cn(
               `block flex-2 px-3 py-2 border sm:text-sm rounded-lg shadow-xs placeholder-white-400 focus:outline-none focus:border-0.5 focus:ring-3
                 ${icon ? 'pl-10' : ''}`,
@@ -550,7 +611,7 @@ const SelectTypeInput = ({
           />
 
           {!loading && (
-            inputValue && !shouldShowCreateButton && !readOnly ? (
+            inputValue && !shouldShowCreateButton && !readOnly && !disabled ? (
               <button
                 type="button"
                 aria-label="Clear selection"
@@ -571,19 +632,27 @@ const SelectTypeInput = ({
           )}
         </div>)}
 
-        {showOptions && (filteredOptions.length > 0 || shouldShowCreateButton) && (
-          <div className="absolute z-90 rounded-lg w-full" ref={dropdownRef}>
+        {showOptions && hasDropdownContent && (
+          <div className={cn('z-90 rounded-lg w-full', inlineDropdown ? 'relative' : 'absolute')} ref={dropdownRef}>
             <div
               className={cn(
                 'mb-5 mt-1 bg-black-200 border border-white-200 overflow-hidden shadow-lg rounded-lg backdrop-blur-2xl',
                 dropdownHeight
               )}
             >
-              <ul className={cn('overflow-y-auto w-full p-1.5', dropdownHeight)} ref={listRef}>
+              <ul className={cn('overflow-y-auto w-full p-1.5', dropdownHeight)} ref={renderOption || explicitSelection ? undefined : listRef}
+                id={explicitSelection ? listId : undefined} role={explicitSelection ? 'listbox' : undefined}>
+                {searching && <li className="px-3 py-2 text-sm text-secondary-text" role="status">Searching…</li>}
+                {!searching && !filteredOptions.length && !shouldShowCreateButton && emptyMessage && (
+                  <li className="px-3 py-2 text-sm text-secondary-text" role="status">{emptyMessage}</li>
+                )}
                 {/* 1. Render the Filtered Options FIRST */}
                 {filteredOptions.map((option, index) => (
                   <li
                     key={option.value}
+                    id={explicitSelection ? `${listId}-${index}` : undefined}
+                    role={explicitSelection ? 'option' : undefined}
+                    aria-selected={explicitSelection ? option.value === String(value ?? '') : undefined}
                     // Options just use their normal index (0, 1, 2...)
                     ref={(el) => { listItemRefs.current[index] = el; }}
                     className={cn(
@@ -592,10 +661,13 @@ const SelectTypeInput = ({
                     )}
                     onMouseDown={(e) => {
                       e.preventDefault();
-                      handleSelect(option);
+                      if (!explicitSelection) handleSelect(option);
                     }}
+                    onClick={explicitSelection ? () => handleSelect(option) : undefined}
                   >
-                    <span dangerouslySetInnerHTML={{ __html: option.label }} />
+                    {renderOption ? renderOption(option) : explicitSelection
+                      ? <span>{option.label}</span>
+                      : <span dangerouslySetInnerHTML={{ __html: option.label }} />}
                     {/* <span>{htmlToPlainForSearch(option.label)}</span> */}
                   </li>
                 ))}
@@ -637,25 +709,4 @@ const SelectTypeInput = ({
   );
 };
 
-// keep memo but make it simpler — re-render if value or endpoints change
-function propsAreEqual(prev, next) {
-  if (prev.value !== next.value) return false;
-  if (prev.err !== next.err) return false;
-  if (prev.options !== next.options) return false;
-  if (prev.apiget !== next.apiget) return false;
-  if (prev.apiparams !== next.apiparams) return false;
-  if ((prev.params?.productType ?? '') !== (next.params?.productType ?? '')) return false;
-  if ((prev.params?.category ?? '') !== (next.params?.category ?? '')) return false;
-  return (
-    prev.name === next.name &&
-    prev.label === next.label &&
-    prev.placeholder === next.placeholder &&
-    prev.required === next.required &&
-    prev.readOnly === next.readOnly &&
-    prev.disabled === next.disabled &&
-    prev.className === next.className &&
-    prev.parent_className === next.parent_className
-  );
-}
-
-export default memo(SelectTypeInput, propsAreEqual);
+export default memo(SelectTypeInput);

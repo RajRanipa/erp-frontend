@@ -1,20 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
 import useAuthz from '@/hooks/useAuthz';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
+import CustomInput from '@/Components/inputs/CustomInput';
+import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
+import TextArea from '@/Components/inputs/TextArea';
+import SubmitButton from '@/Components/buttons/SubmitButton';
 
 const endpoint = '/api/dispatch/orders';
-const blankLine = () => ({ itemId: '', quantity: '' });
+const blankLine = (key = 0) => ({ key, itemId: '', quantity: '', lotNo: '' });
 const blankForm = () => ({ reference: '', vehicleNo: '', warehouseId: '', assignedTo: '', notes: '', lines: [blankLine()] });
-const field = 'w-full rounded border border-current/25 bg-transparent p-2';
-
-function Select({ label, name, value, options, onChange }) {
-  return <AdaptiveSelectInput required label={label} name={name} value={value}
-    placeholder={`Select ${label.toLowerCase()}`} options={options}
-    onChange={event => onChange(event.target.value)} />;
-}
+const dispatchItems = { inventory: true, serialTracked: true };
 
 export default function OfficeDispatch() {
   const { can } = useAuthz();
@@ -26,8 +24,7 @@ export default function OfficeDispatch() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [clientId, setClientId] = useState(null);
-  const [search, setSearch] = useState('');
-  const [matches, setMatches] = useState([]);
+  const nextLineKey = useRef(1);
   const update = (key, value) => setForm(previous => ({ ...previous, [key]: value }));
 
   const refresh = useCallback(async () => {
@@ -49,18 +46,6 @@ export default function OfficeDispatch() {
     }).catch(cause => { if (live) setError(getApiErrorMessage(cause)); });
     return () => { live = false; };
   }, [allowed]);
-
-  const findItems = async () => {
-    setError('');
-    try {
-      const { data } = await apiClient.get('/api/item-master/items', {
-        params: { search: search.trim(), serialTracked: 'true', status: 'active', limit: 30 },
-      });
-      const options = Array.isArray(data) ? data : (data?.items || []);
-      setMatches(previous => [...new Map([...previous, ...options].map(item => [item._id, item])).values()]);
-      if (options.length === 0) setError('No active serial-tracked items match that search.');
-    } catch (cause) { setError(getApiErrorMessage(cause)); }
-  };
 
   const inspect = async id => {
     try { setDetail((await apiClient.get(`${endpoint}/${id}`)).data); }
@@ -84,7 +69,7 @@ export default function OfficeDispatch() {
     setError('');
     try {
       const created = await apiClient.post(endpoint, { ...form, clientId: id,
-        lines: form.lines.map(line => ({ ...line, quantity: Number(line.quantity) })) });
+        lines: form.lines.map(({ itemId, lotNo, quantity }) => ({ itemId, lotNo, quantity: Number(quantity) })) });
       setClientId(null);
       setForm(blankForm());
       setDetail(created.data);
@@ -105,37 +90,36 @@ export default function OfficeDispatch() {
   };
 
   if (!allowed) return <p className="p-4">Dispatch management access is required.</p>;
-  const itemOptions = matches.map(item => ({ value: item._id, label: `${item.sku} · ${item.name}` }));
   return <main className="space-y-5 p-4">
     <h1 className="text-2xl font-semibold">Dispatch orders</h1>
     {error && <p role="alert" className="text-red-500">{error}</p>}
     {setup && <form onSubmit={submit} className="space-y-4 rounded-xl border border-current/20 p-4">
       <h2 className="font-semibold">Assign a truck load</h2>
-      {setup.assignees.length === 0 && <p>Add Dispatch execution permission to an active dispatcher role.</p>}
-      <div className="grid gap-3 md:grid-cols-2">
-        <label>Office reference<input required maxLength={100} className={field} value={form.reference} onChange={e => update('reference', e.target.value)} /></label>
-        <label>Vehicle number<input required maxLength={32} className={field} value={form.vehicleNo} onChange={e => update('vehicleNo', e.target.value)} /></label>
-        <Select label="Warehouse" name="warehouseId" value={form.warehouseId} onChange={value => update('warehouseId', value)} options={setup.warehouses.map(row => ({ value: row._id, label: row.name }))} />
-        <Select label="Dispatcher" name="assignedTo" value={form.assignedTo} onChange={value => update('assignedTo', value)} options={setup.assignees.map(row => ({ value: row._id, label: row.name }))} />
+      {setup.assignees.length === 0 && <p>No eligible dispatchers. Grant Dispatch execution to an active user’s role.</p>}
+      <div className="grid gap-x-4 md:grid-cols-2">
+        <CustomInput label="Office reference" name="reference" required maxLength={100} value={form.reference} onChange={event => update('reference', event.target.value)} />
+        <CustomInput label="Vehicle number" name="vehicleNo" required maxLength={32} value={form.vehicleNo} onChange={event => update('vehicleNo', event.target.value)} />
+        <AdaptiveSelectInput label="Warehouse" name="warehouseId" placeholder="Select warehouse" required force explicitSelection
+          value={form.warehouseId} onChange={event => update('warehouseId', event.target.value)}
+          options={setup.warehouses.map(row => ({ value: row._id, label: row.name }))} />
+        <AdaptiveSelectInput label="Dispatcher" name="assignedTo" placeholder="Search dispatcher by name" required force explicitSelection
+          emptyMessage="No matching dispatchers" value={form.assignedTo} onChange={event => update('assignedTo', event.target.value)}
+          options={setup.assignees.map(row => ({ value: row._id, label: row.name }))} />
       </div>
-      <label className="block">Loading notes<textarea maxLength={500} className={field} value={form.notes} onChange={e => update('notes', e.target.value)} /></label>
-      <div className="flex gap-2">
-        <input aria-label="Find a serial-tracked item" placeholder="Search an item by SKU or name" className={field} value={search} onChange={e => setSearch(e.target.value)}
-          onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void findItems(); } }} />
-        <button type="button" className="px-3" onClick={findItems}>Search</button>
-      </div>
+      <TextArea label="Loading notes" name="notes" maxLength={500} value={form.notes} onChange={event => update('notes', event.target.value)} />
       {form.lines.map((line, index) => {
         const change = (key, value) => update('lines', form.lines.map((row, i) => i === index ? { ...row, [key]: value } : row));
-        return <div className="grid gap-2 md:grid-cols-[2fr_1fr_1fr_auto]" key={index}>
-          <Select label="Item" name={`item-${index}`} value={line.itemId} options={itemOptions} onChange={value => change('itemId', value)} />
-          <label>Units<input required className={field} type="number" min="1" max="1000" step="1" value={line.quantity} onChange={e => change('quantity', e.target.value)} /></label>
-          <label>Stock lot (optional)<input className={field} maxLength={120} value={line.lotNo || ''} onChange={e => change('lotNo', e.target.value)} /></label>
+        return <div className="grid gap-x-4 md:grid-cols-[2fr_1fr_1fr_auto]" key={line.key}>
+          <ItemSelectInput label="Item" name={`item-${line.key}`} value={line.itemId} filters={dispatchItems}
+            onChange={event => change('itemId', event.target.value)} required />
+          <CustomInput label="Units" name={`units-${line.key}`} required type="number" min="1" max="1000" step="1" value={line.quantity} onChange={event => change('quantity', event.target.value)} />
+          <CustomInput label="Stock lot (optional)" name={`lot-${line.key}`} maxLength={120} value={line.lotNo} onChange={event => change('lotNo', event.target.value)} />
           {form.lines.length > 1 && <button type="button" onClick={() => update('lines', form.lines.filter((_, i) => index !== i))}>Remove</button>}
         </div>;
       })}
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={form.lines.length >= 30} onClick={() => update('lines', [...form.lines, blankLine()])}>Add item</button>
-        <button type="submit" disabled={busy || !setup.assignees.length} className="rounded bg-teal-700 px-4 py-2 text-white">{busy ? 'Saving…' : 'Assign dispatch'}</button>
+        <SubmitButton type="button" label="Add item" disabled={form.lines.length >= 30} onClick={() => update('lines', [...form.lines, blankLine(nextLineKey.current++)])} />
+        <SubmitButton label="Assign dispatch" loading={busy} disabled={!setup.assignees.length || !form.assignedTo || form.lines.some(line => !line.itemId)} />
       </div>
     </form>}
     <div className="flex items-center justify-between"><h2 className="font-semibold">Recent orders</h2>

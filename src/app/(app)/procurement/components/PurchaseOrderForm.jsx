@@ -1,6 +1,6 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
@@ -9,8 +9,11 @@ import { getApiErrorMessage } from '@/lib/axiosInstance';
 import { ErrorBanner, Field, PageTitle, inputClass } from './ProcurementUI';
 import { money, procurementApi } from '../lib/procurementApi';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
+import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 
 const today = () => new Date().toISOString().slice(0, 10);
+const findPurchasableItems = ({ search, limit }, signal) =>
+  procurementApi.lookup('items', { q: search, limit }, { signal });
 const emptyLine = () => ({
   key: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
   itemId: '',
@@ -34,8 +37,6 @@ export default function PurchaseOrderForm({ orderId = null }) {
   const router = useRouter();
   const { can } = useAuthz();
   const [lookups, setLookups] = useState({ suppliers: [], warehouses: [], items: [] });
-  const [itemSearch, setItemSearch] = useState('');
-  const deferredItemSearch = useDeferredValue(itemSearch);
   const [loadingLookups, setLoadingLookups] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -59,10 +60,9 @@ export default function PurchaseOrderForm({ orderId = null }) {
     const controller = new AbortController();
     (async () => {
       try {
-        const [suppliers, warehouses, items, existingOrder] = await Promise.all([
+        const [suppliers, warehouses, existingOrder] = await Promise.all([
           procurementApi.lookup('suppliers', { limit: 100 }, { signal: controller.signal }),
           procurementApi.lookup('warehouses', { limit: 100 }, { signal: controller.signal }),
-          procurementApi.lookup('items', { limit: 100 }, { signal: controller.signal }),
           orderId ? procurementApi.getOrder(orderId, { signal: controller.signal }) : null,
         ]);
         const order = existingOrder?.data;
@@ -74,9 +74,7 @@ export default function PurchaseOrderForm({ orderId = null }) {
           UOM: line.uom,
           purchasePrice: line.unitPrice,
         }));
-        const itemMap = new Map(
-          [...(items.data || []), ...orderItems].map(item => [String(item._id), item]),
-        );
+        const itemMap = new Map(orderItems.map(item => [String(item._id), item]));
         const supplierMap = new Map(
           [
             ...(suppliers.data || []),
@@ -131,33 +129,6 @@ export default function PurchaseOrderForm({ orderId = null }) {
     return () => controller.abort();
   }, [orderId]);
 
-  useEffect(() => {
-    if (!deferredItemSearch.trim()) return undefined;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const result = await procurementApi.lookup(
-          'items',
-          { q: deferredItemSearch, limit: 100 },
-          { signal: controller.signal },
-        );
-        setLookups(current => {
-          const byId = new Map(current.items.map(item => [String(item._id), item]));
-          for (const item of result.data || []) byId.set(String(item._id), item);
-          return { ...current, items: [...byId.values()] };
-        });
-      } catch (requestError) {
-        if (requestError?.code !== 'ERR_CANCELED') {
-          setError(getApiErrorMessage(requestError, 'Unable to search items.'));
-        }
-      }
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [deferredItemSearch]);
-
   const selectedSupplier = useMemo(
     () => lookups.suppliers.find(row => String(row._id) === String(form.supplierId)),
     [form.supplierId, lookups.suppliers],
@@ -180,13 +151,13 @@ export default function PurchaseOrderForm({ orderId = null }) {
   }, [form]);
 
   const updateField = (field, value) => setForm(current => ({ ...current, [field]: value }));
-  const updateLine = (key, field, value) => {
+  const updateLine = (key, field, value, selectedItem) => {
     setForm(current => ({
       ...current,
       lines: current.lines.map(line => {
         if (line.key !== key) return line;
         if (field !== 'itemId') return { ...line, [field]: value };
-        const item = lookups.items.find(row => String(row._id) === String(value));
+        const item = selectedItem || lookups.items.find(row => String(row._id) === String(value));
         return {
           ...line,
           itemId: value,
@@ -195,6 +166,14 @@ export default function PurchaseOrderForm({ orderId = null }) {
         };
       }),
     }));
+  };
+
+  const selectItem = (key, item) => {
+    if (item) setLookups(current => ({
+      ...current,
+      items: [...current.items.filter(row => String(row._id) !== String(item._id)), item],
+    }));
+    updateLine(key, 'itemId', item ? String(item._id) : '', item);
   };
 
   const validate = () => {
@@ -357,13 +336,6 @@ export default function PurchaseOrderForm({ orderId = null }) {
             <p className="text-xs text-secondary-text/55">Item UOM is controlled by the item master.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="search"
-              className={`${inputClass} w-64`}
-              value={itemSearch}
-              onChange={event => setItemSearch(event.target.value)}
-              placeholder="Search item name, SKU, grade…"
-            />
             <button
               type="button"
               className="btn-secondary"
@@ -396,19 +368,16 @@ export default function PurchaseOrderForm({ orderId = null }) {
                   <tr key={line.key}>
                     <td className="px-3 py-2 text-secondary-text/55">{index + 1}</td>
                     <td className="px-3 py-2">
-                      <select
-                        className={inputClass}
+                      <ItemSelectInput
+                        name={`purchase-item-${line.key}`}
                         value={line.itemId}
-                        onChange={event => updateLine(line.key, 'itemId', event.target.value)}
-                      >
-                        <option value="">Select item</option>
-                        {lookups.items.map(option => (
-                          <option key={option._id} value={option._id}>
-                            [{option.categoryKey}] {option.sku || 'NO-SKU'} · {option.name}
-                            {option.grade ? ` · ${option.grade}` : ''}
-                          </option>
-                        ))}
-                      </select>
+                        selectedItem={item}
+                        searchItems={findPurchasableItems}
+                        onItemChange={selected => selectItem(line.key, selected)}
+                        placeholder="Search item name, SKU, grade…"
+                        parent_className="mb-0 min-w-64"
+                        inlineDropdown
+                      />
                     </td>
                     <td className="px-3 py-2">
                       <input
