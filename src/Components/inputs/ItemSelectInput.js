@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
+import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
 import AdaptiveSelectInput from './AdaptiveSelectInput';
 
 const EMPTY_ITEMS = [];
@@ -30,7 +31,21 @@ function itemOption(item) {
   };
 }
 
-const renderItem = ({ label, temperature, density, size, other, meta, packing }) => (
+export function ItemStockAvailability({ item }) {
+  const stock = item.packingStock;
+  const unit = item.baseUom || 'unit';
+  function quantity(value) {
+    const uom = Number(value) === 1 ? unit : ({ roll: 'rolls', unit: 'units', box: 'boxes' })[unit] || unit;
+    return `${formatInventoryQuantity(value)} ${uom} available`;
+  }
+  if (!Array.isArray(stock) || !Number.isFinite(item.available)) return null;
+  return <div className="text-sm text-secondary-text">
+    <span className="font-semibold text-primary-text">{quantity(item.available)}</span>
+    {stock.map(row => <div key={row.key}>{row.packing}: {quantity(row.available)}</div>)}
+  </div>;
+}
+
+const renderItem = ({ label, item, temperature, density, size, other, meta, packing }) => (
   <div>
     <div className="capitalize">{label}</div>
     {(temperature || density || size || other.length > 0) && (
@@ -41,8 +56,10 @@ const renderItem = ({ label, temperature, density, size, other, meta, packing })
         {other.slice(0, 4).map((detail, index) => <span key={index}>{detail}</span>)}
       </div>
     )}
-    {packing && <div className="text-sm text-secondary-text">Available packing: {packing}</div>}
-    {meta && <div className="text-xs text-secondary-text">{meta}</div>}
+    {Array.isArray(item.packingStock) ? <ItemStockAvailability item={item} /> : <>
+      {packing && <div className="text-sm text-secondary-text">Available packing: {packing}</div>}
+      {meta && <div className="text-xs text-secondary-text">{meta}</div>}
+    </>}
   </div>
 );
 
@@ -55,6 +72,7 @@ const renderItem = ({ label, temperature, density, size, other, meta, packing })
  */
 export default function ItemSelectInput({
   filters = {}, items, searchItems, value, selectedItem, onItemChange, onChange,
+  excludedItemIds = EMPTY_ITEMS,
   placeholder = 'Search name, SKU or specification',
   ...props
 }) {
@@ -94,13 +112,14 @@ export default function ItemSelectInput({
 
   const matches = local ? items : result.key === requestKey ? result.items : EMPTY_ITEMS;
   const options = useMemo(() => {
-    const optionsById = new Map(matches.filter(item => idOf(item)).map(item => [idOf(item), itemOption(item)]));
+    const excluded = new Set(excludedItemIds.map(String));
+    const optionsById = new Map(matches.filter(item => idOf(item) && !excluded.has(idOf(item))).map(item => [idOf(item), itemOption(item)]));
     const stored = [selectedItem, selection].find(item => item && selectedId && idOf(item) === selectedId);
     if (stored && !optionsById.has(selectedId)) {
       optionsById.set(selectedId, { ...itemOption(stored), selectedOnly: !local });
     }
     return [...optionsById.values()];
-  }, [matches, selectedId, selectedItem, selection, local]);
+  }, [matches, selectedId, selectedItem, selection, local, excludedItemIds]);
 
   return <AdaptiveSelectInput
     {...props} force explicitSelection value={value} placeholder={placeholder}

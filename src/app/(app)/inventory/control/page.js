@@ -28,6 +28,7 @@ export default function InventoryControlPage() {
   const { can } = useAuthz();
   const [summary, setSummary] = useState(null);
   const [stock, setStock] = useState([]);
+  const [packingStock, setPackingStock] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [search, setSearch] = useState('');
   const [qualityStatus, setQualityStatus] = useState('');
@@ -35,33 +36,45 @@ export default function InventoryControlPage() {
   const [loading, setLoading] = useState(true);
   const [rejectingLotId, setRejectingLotId] = useState('');
 
-  const load = useCallback(async () => {
+  const loadSummary = useCallback(async signal => {
+    try {
+      const response = await axiosInstance.get('/api/inventory/summary', { signal });
+      if (!signal?.aborted) setSummary(response.data);
+    } catch (error) {
+      if (!signal?.aborted) Toast.error(error?.response?.data?.message || 'Unable to load inventory summary');
+    }
+  }, []);
+
+  const load = useCallback(async signal => {
     setLoading(true);
     try {
-      const [summaryResponse, stockResponse, transactionResponse] = await Promise.all([
-        axiosInstance.get('/api/inventory/summary'),
-        axiosInstance.get('/api/inventory/stock', {
-          params: {
-            search: search.trim() || undefined,
-            qualityStatus: qualityStatus || undefined,
-            limit: 200,
-          },
-        }),
-        axiosInstance.get('/api/inventory/transactions', { params: { limit: 30 } }),
-      ]);
-      setSummary(summaryResponse.data);
-      setStock(stockResponse.data || []);
-      setTransactions(transactionResponse.data || []);
+      if (activeTab === 'TRANSACTIONS') {
+        const response = await axiosInstance.get('/api/inventory/transactions', { params: { limit: 30 }, signal });
+        if (!signal?.aborted) setTransactions(response.data || []);
+      } else {
+        const response = await axiosInstance.get('/api/inventory/stock', { signal, params: {
+          search: search.trim() || undefined, qualityStatus: qualityStatus || undefined,
+          ...(activeTab === 'PACKING' ? { view: 'packing' } : { limit: 200 }),
+        } });
+        if (!signal?.aborted) (activeTab === 'PACKING' ? setPackingStock : setStock)(response.data || []);
+      }
     } catch (error) {
-      Toast.error(error?.response?.data?.message || 'Unable to load Inventory Control');
+      if (!signal?.aborted) Toast.error(error?.response?.data?.message || 'Unable to load Inventory Control');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [search, qualityStatus]);
+  }, [activeTab, search, qualityStatus]);
 
   useEffect(() => {
-    const timeout = setTimeout(load, search ? 250 : 0);
-    return () => clearTimeout(timeout);
+    const controller = new AbortController();
+    loadSummary(controller.signal);
+    return () => controller.abort();
+  }, [loadSummary]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => load(controller.signal), search ? 250 : 0);
+    return () => { clearTimeout(timeout); controller.abort(); };
   }, [load, search]);
 
   const rejectLot = useCallback(async row => {
@@ -80,13 +93,13 @@ export default function InventoryControlPage() {
         { headers: { 'Idempotency-Key': idempotencyKey } },
       );
       Toast.success(response?.api?.message || 'Lot moved to rejected stock');
-      await load();
+      await Promise.all([load(), loadSummary()]);
     } catch (error) {
       Toast.error(error?.response?.data?.message || 'Unable to reject inventory lot');
     } finally {
       setRejectingLotId('');
     }
-  }, [load]);
+  }, [load, loadSummary]);
 
   const stockColumns = useMemo(() => [
     {
@@ -200,28 +213,6 @@ export default function InventoryControlPage() {
       render: row => money.format(Math.max(row.totalValueIn, row.totalValueOut)),
     },
   ], []);
-
-  const packingStock = useMemo(() => {
-    const grouped = new Map();
-    for (const row of stock) {
-      if (row.itemId?.familyId?.code !== 'BLANKET') continue;
-      const packingKey = row.lotId?.packingKey || 'UNPACKED';
-      const key = [row.itemId?._id, row.warehouseId?._id, packingKey].join(':');
-      const current = grouped.get(key) || {
-        _id: key,
-        item: row.itemId,
-        warehouse: row.warehouseId,
-        packing: row.lotId?.packingLabel || 'Unpacked',
-        onHand: 0,
-        available: 0,
-        uom: row.baseUom,
-      };
-      current.onHand += Number(row.onHand || 0);
-      current.available += Number(row.available || 0);
-      grouped.set(key, current);
-    }
-    return [...grouped.values()];
-  }, [stock]);
 
   const packingStockColumns = useMemo(() => [
     {

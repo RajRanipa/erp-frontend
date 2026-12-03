@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
-import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
+import ItemSelectInput, { ItemStockAvailability } from '@/Components/inputs/ItemSelectInput';
 import CustomInput from '@/Components/inputs/CustomInput';
 import TextArea from '@/Components/inputs/TextArea';
 import SubmitButton from '@/Components/buttons/SubmitButton';
@@ -12,8 +12,8 @@ import useAuthz from '@/hooks/useAuthz';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
 import { endpoint, panel, root, salesRequestId, secondary, useSalesData } from '../ui';
 
-const searchItems = (params, signal) => apiClient.get(`${endpoint}/items`, { params, signal });
-const blank = key => ({ key, itemId: '', quantity: '', baseUom: '', packingLabels: null });
+const searchItems = ({ search }, signal) => apiClient.get('/api/inventory/stock', { params: { view: 'sales-picker', search }, signal });
+const blank = key => ({ key, itemId: '', quantity: '', item: null });
 
 export default function NewSalesOrder() {
   const router = useRouter();
@@ -82,10 +82,15 @@ export default function NewSalesOrder() {
         {lines.map(line => <div className="grid items-start gap-x-3 sm:grid-cols-[2fr_1fr_auto]" key={line.key}>
           <div>
             <ItemSelectInput label="Item" name={`item-${line.key}`} value={line.itemId} searchItems={searchItems} required
-              onItemChange={item => setLines(current => current.map(row => row.key === line.key ? { ...row, itemId: item?._id || '', baseUom: item?.baseUom || '', packingLabels: item?.packingLabels ?? null } : row))} />
-            {line.itemId && <p className="-mt-2 mb-3 text-sm text-secondary-text">Available packing: {line.packingLabels?.join(' · ') || (line.packingLabels ? 'No available stock' : 'Not available')}</p>}
+              excludedItemIds={lines.filter(row => row.key !== line.key && row.itemId).map(row => row.itemId)}
+              onItemChange={item => setLines(current => {
+                const itemId = item?._id || '';
+                if (itemId && current.some(row => row.key !== line.key && row.itemId === itemId)) return current;
+                return current.map(row => row.key === line.key ? { ...row, itemId, item, quantity: itemId === row.itemId ? row.quantity : '' } : row);
+              })} />
+            {line.item && <div className="-mt-2 mb-3"><ItemStockAvailability item={line.item} /></div>}
           </div>
-          <CustomInput type="number" min="1" max="1000" step="1" label={line.baseUom ? `Quantity (${line.baseUom})` : 'Quantity'} name={`quantity-${line.key}`} value={line.quantity} required
+          <CustomInput type="number" min="1" max="1000" step="1" label={line.item?.baseUom ? `Quantity (${line.item.baseUom})` : 'Quantity'} name={`quantity-${line.key}`} value={line.quantity} required
             onChange={event => setLines(current => current.map(row => row.key === line.key ? { ...row, quantity: event.target.value } : row))} />
           {lines.length > 1 && <button className={secondary} type="button" onClick={() => setLines(current => current.filter(row => row.key !== line.key))}>Remove</button>}
         </div>)}
