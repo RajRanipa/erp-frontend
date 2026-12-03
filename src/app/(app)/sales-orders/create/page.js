@@ -13,7 +13,7 @@ import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
 import { endpoint, panel, root, salesRequestId, secondary, useSalesData } from '../ui';
 
 const searchItems = (params, signal) => apiClient.get(`${endpoint}/items`, { params, signal });
-const blank = key => ({ key, itemId: '', quantity: '', baseUom: '' });
+const blank = key => ({ key, itemId: '', quantity: '', baseUom: '', packingLabels: null });
 
 export default function NewSalesOrder() {
   const router = useRouter();
@@ -80,8 +80,11 @@ export default function NewSalesOrder() {
       <section className={`${panel} space-y-3`}>
         <div><h2 className="font-semibold">Products</h2><p className="text-sm">Choose items that can be scanned during dispatch. The unit comes from the item master.</p></div>
         {lines.map(line => <div className="grid items-start gap-x-3 sm:grid-cols-[2fr_1fr_auto]" key={line.key}>
-          <ItemSelectInput label="Item" name={`item-${line.key}`} value={line.itemId} searchItems={searchItems} required
-            onItemChange={item => setLines(current => current.map(row => row.key === line.key ? { ...row, itemId: item?._id || '', baseUom: item?.baseUom || '' } : row))} />
+          <div>
+            <ItemSelectInput label="Item" name={`item-${line.key}`} value={line.itemId} searchItems={searchItems} required
+              onItemChange={item => setLines(current => current.map(row => row.key === line.key ? { ...row, itemId: item?._id || '', baseUom: item?.baseUom || '', packingLabels: item?.packingLabels ?? null } : row))} />
+            {line.itemId && <p className="-mt-2 mb-3 text-sm text-secondary-text">Available packing: {line.packingLabels?.join(' · ') || (line.packingLabels ? 'No available stock' : 'Not available')}</p>}
+          </div>
           <CustomInput type="number" min="1" max="1000" step="1" label={line.baseUom ? `Quantity (${line.baseUom})` : 'Quantity'} name={`quantity-${line.key}`} value={line.quantity} required
             onChange={event => setLines(current => current.map(row => row.key === line.key ? { ...row, quantity: event.target.value } : row))} />
           {lines.length > 1 && <button className={secondary} type="button" onClick={() => setLines(current => current.filter(row => row.key !== line.key))}>Remove</button>}

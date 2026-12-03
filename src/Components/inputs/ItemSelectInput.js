@@ -23,13 +23,14 @@ function itemOption(item) {
   const family = item.familyId?.name || item.itemClassId?.name || item.categoryKey;
   const label = item.name || item.label || item.sku || 'Unnamed item';
   const meta = [item.sku, family, item.grade, item.baseUom || item.UOM].filter(Boolean).join(' · ');
+  const packing = Array.isArray(item.packingLabels) ? item.packingLabels.join(' · ') || 'No available stock' : '';
   return {
-    value: idOf(item), label, item, temperature, density, size, other, meta,
+    value: idOf(item), label, item, temperature, density, size, other, meta, packing,
     searchText: [label, item.sku, item.familyId?.code, item.itemClassId?.code, meta, ...attributes.map(display), size].filter(Boolean).join(' '),
   };
 }
 
-const renderItem = ({ label, temperature, density, size, other, meta }) => (
+const renderItem = ({ label, temperature, density, size, other, meta, packing }) => (
   <div>
     <div className="capitalize">{label}</div>
     {(temperature || density || size || other.length > 0) && (
@@ -40,6 +41,7 @@ const renderItem = ({ label, temperature, density, size, other, meta }) => (
         {other.slice(0, 4).map((detail, index) => <span key={index}>{detail}</span>)}
       </div>
     )}
+    {packing && <div className="text-sm text-secondary-text">Available packing: {packing}</div>}
     {meta && <div className="text-xs text-secondary-text">{meta}</div>}
   </div>
 );
