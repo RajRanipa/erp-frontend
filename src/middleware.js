@@ -28,6 +28,7 @@ function isStaticAsset(pathname) {
 const ROUTE_PERM = [
   { route: '/dashboard', perm: 'dashboard:read' },
   { route: '/inventory', perm: 'inventory:read' },
+  { route: '/inventory/dispatch', perm: 'dispatch:manage' },
   { route: '/procurement', perm: 'procurement:read' },
   { route: '/procurement/orders/new', perm: 'procurement:create' },
   { route: '/procurement/receipts/new', perm: 'procurement:receive' },

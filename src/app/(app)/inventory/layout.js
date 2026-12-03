@@ -3,8 +3,10 @@
 import DisplayBar from '@/Components/layout/DisplayBar';
 import DisplayMain from '@/Components/layout/DisplayMain';
 import NavLink from '@/Components/NavLink';
+import useAuthz from '@/hooks/useAuthz';
 
 export default function InventoryLayout({ children }) {
+  const { can } = useAuthz();
   return (
     <>
       <DisplayBar title="Inventory" href="/inventory">
@@ -13,6 +15,7 @@ export default function InventoryLayout({ children }) {
             <NavLink href="/inventory/control">Inventory Control</NavLink>
             <NavLink href="/inventory/operations">Operations</NavLink>
             <NavLink href="/inventory/serials">Serial Registry</NavLink>
+            {can('dispatch:manage') && <NavLink href="/inventory/dispatch">Dispatch</NavLink>}
           </div>
         </div>
       </DisplayBar>
