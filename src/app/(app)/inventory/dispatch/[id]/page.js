@@ -86,7 +86,9 @@ export default function DispatchOrderDetail() {
         {order.salesOrderId && can('salesorders:manage') && <Link className={actionClass} href={`/sales-orders/${order.salesOrderId}`}>View source sales order</Link>}
         {order.notes && <p className="whitespace-pre-wrap break-words text-sm text-secondary-text">{order.notes}</p>}
         <div className="max-w-lg"><LoadProgress scanned={order.scans?.length || 0} total={orderedUnits(order)} label="Truck loading progress" /></div>
-        {status === 'ASSIGNED' && (order.scans?.length || 0) > 0 && (order.scans?.length || 0) === orderedUnits(order) && <p className="text-sm text-secondary-text">All labels scanned. Waiting for the dispatcher to complete the order and issue stock.</p>}
+        {status === 'ASSIGNED' && order.conflictingSerials?.length > 0
+          ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">Conflicting labels: {order.conflictingSerials.join(', ')}. Check the truck and remove the scans from the incorrect order.</p>
+          : status === 'ASSIGNED' && (order.scans?.length || 0) > 0 && (order.scans?.length || 0) === orderedUnits(order) && <p className="text-sm text-secondary-text">All labels scanned. Waiting for the dispatcher to complete the order and issue stock.</p>}
       </header>
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Products to load</h2>

@@ -139,7 +139,8 @@ export default function InventoryControlPage() {
     {
       key: 'packing',
       header: 'Packing',
-      render: row => row.lotId?.packingLabel || '—',
+      render: row => Number(row.available) <= 0 && row.lotId?.packingLabel?.trim().toLowerCase() === 'unpacked'
+        ? '—' : row.lotId?.packingLabel || '—',
     },
     {
       key: 'processStatus',

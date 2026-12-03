@@ -41,7 +41,8 @@ export function ItemStockAvailability({ item }) {
   if (!Array.isArray(stock) || !Number.isFinite(item.available)) return null;
   return <div className="text-sm text-secondary-text">
     <span className="font-semibold text-primary-text">{quantity(item.available)}</span>
-    {stock.map(row => <div key={row.key}>{row.packing}: {quantity(row.available)}</div>)}
+    {stock.filter(row => row.available > 0 || ![row.key, row.packing].some(value => value?.trim().toLowerCase() === 'unpacked'))
+      .map(row => <div key={row.key}>{row.packing}: {quantity(row.available)}</div>)}
   </div>;
 }
 
