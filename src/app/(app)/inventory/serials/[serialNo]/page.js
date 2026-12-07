@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
-import Image from 'next/image';
+import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
+import SerialBarcode from '../../components/SerialBarcode';
 
 const specificationValue = specification => {
   const value = String(specification?.value ?? '').trim();
@@ -12,33 +12,28 @@ const specificationValue = specification => {
   return comparable(value).endsWith(comparable(unit)) ? value : `${value} ${unit}`;
 };
 
-export default function PublicSerialTracePage({ params }) {
+export default function InventorySerialDetailsPage({ params }) {
   const [serialNo, setSerialNo] = useState('');
   const [trace, setTrace] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [qrCode, setQrCode] = useState('');
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setError('');
+    setTrace(null);
     Promise.resolve(params).then(value => {
       if (!active) return;
       const serial = String(value?.serialNo || '');
       setSerialNo(serial);
-      const backend = process.env.NEXT_PUBLIC_BACKEND_PORT || '';
-      fetch(`${backend}/api/public/trace/${encodeURIComponent(serial)}`)
-        .then(async response => {
-          const payload = await response.json();
-          if (!response.ok) throw new Error(payload?.message || 'Serial number was not found');
-          return payload.data;
-        })
-        .then(async data => {
+      axiosInstance.get(`/api/inventory/serials/${encodeURIComponent(serial)}`)
+        .then(({ data }) => {
           if (!active) return;
           setTrace(data);
-          setQrCode(await QRCode.toDataURL(window.location.href, { width: 220, margin: 1 }));
         })
         .catch(requestError => {
-          if (active) setError(requestError.message || 'Unable to verify serial number');
+          if (active) setError(getApiErrorMessage(requestError, 'Unable to look up this serial'));
         })
         .finally(() => { if (active) setLoading(false); });
     });
@@ -49,8 +44,8 @@ export default function PublicSerialTracePage({ params }) {
     <main className="max-h-screen bg-[#f3f6f8] px-4 py-10 text-slate-900 overflow-hidden flex justify-center">
       <div className="max-w-3xl rounded-3xl bg-white flex-1 shadow-xl overflow-hidden shadow-slate-200/70 flex flex-col">
         <header className="bg-slate-950 px-6 py-8 text-white md:px-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-400">Product traceability</p>
-          <h1 className="mt-3 text-2xl font-semibold">Serial verification</h1>
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-400">Internal inventory</p>
+          <h1 className="mt-3 text-2xl font-semibold">Serial details</h1>
           <p className="mt-2 font-mono text-lg tracking-widest text-slate-300">{serialNo}</p>
         </header>
         {loading && <div className="p-10 text-center text-slate-500">Verifying serial…</div>}
@@ -73,9 +68,7 @@ export default function PublicSerialTracePage({ params }) {
                   <h2 className="mt-4 text-2xl font-semibold">{trace.product?.name}</h2>
                   <p className="mt-1 text-slate-500">SKU {trace.product?.sku}</p>
                 </div>
-                {qrCode && (
-                  <Image src={qrCode} alt="Trace page QR code" width={112} height={112} unoptimized />
-                )}
+                <SerialBarcode serialNo={trace.serialNo} />
               </div>
               <span className=" w-full border-t-1 border-slate-200"></span>
               <dl className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
@@ -103,9 +96,6 @@ export default function PublicSerialTracePage({ params }) {
                     </div>
                   ))}
                 </div>
-                <p className="text-center text-xs text-slate-400">
-                  This page contains public manufacturing trace data only. Commercial and warehouse information is not disclosed.
-                </p>
               </section>
             </div>
             </div>

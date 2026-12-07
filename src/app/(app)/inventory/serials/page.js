@@ -202,7 +202,7 @@ export default function InventorySerialRegistryPage() {
               <th className="p-3">Lot / Campaign</th>
               <th className="p-3">Weight</th>
               <th className="p-3">Manufactured</th>
-              <th className="p-3">Trace</th>
+              <th className="p-3">Details</th>
             </tr>
           </thead>
           <tbody>
@@ -270,7 +270,7 @@ export default function InventorySerialRegistryPage() {
                   <td className="p-3">
                     <a
                       className="text-blue-500 hover:underline"
-                      href={`/trace/${serial.serialNo}`}
+                      href={`/inventory/serials/${serial.serialNo}`}
                       target="_blank"
                       rel="noreferrer"
                     >

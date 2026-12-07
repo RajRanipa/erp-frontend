@@ -135,8 +135,7 @@ export async function middleware(request) {
 
   // Allow public API and explicit public paths
   const isPublicApi = pathname.startsWith('/api/public');
-  const isPublicTrace = pathname === '/trace' || pathname.startsWith('/trace/');
-  const isPublicPath = PUBLIC_PATHS.includes(pathname) || isPublicApi || isPublicTrace;
+  const isPublicPath = PUBLIC_PATHS.includes(pathname) || isPublicApi;
   // NOTE: we don't early-return here for /login & /signup because we want to
   // possibly redirect authenticated users away from auth pages.
 

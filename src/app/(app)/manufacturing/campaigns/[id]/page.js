@@ -91,7 +91,7 @@ const PRODUCTION_COLUMNS = [
     header: 'Serial no.',
     className: 'px-4 py-3 font-mono text-sm',
     render: row => row.serialNo
-      ? <Link className="text-blue-400 hover:underline" href={`/trace/${row.serialNo}`}>{row.serialNo}</Link>
+      ? row.serialNo
       : '—',
   },
   {
@@ -139,6 +139,15 @@ const productionRowKey = row => row._id;
 export default function CampaignReportPage() {
   const { id } = useParams();
   const { can } = useAuthz();
+  const canViewSerials = can('inventory:read');
+  const productionColumns = useMemo(() => canViewSerials ? PRODUCTION_COLUMNS.map(column =>
+    column.key === 'serial_no' ? {
+      ...column,
+      render: row => row.serialNo
+        ? <Link className="text-blue-400 hover:underline" href={`/inventory/serials/${row.serialNo}`}>{row.serialNo}</Link>
+        : '—',
+    } : column
+  ) : PRODUCTION_COLUMNS, [canViewSerials]);
   const [filters, setFilters] = useState(() => ({
     date: todayInIndia(),
     shift: 'DAY',
@@ -404,7 +413,7 @@ export default function CampaignReportPage() {
               </div>
             ) : null}
             <Table
-              columns={PRODUCTION_COLUMNS}
+              columns={productionColumns}
               data={individualRecords}
               rowKey={productionRowKey}
               loading={individualLoading}

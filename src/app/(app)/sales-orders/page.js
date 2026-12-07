@@ -63,7 +63,7 @@ export default function SalesOrders() {
     {message && <p role="alert" className="text-red-500">{message}</p>}
     {!data && !message && <p role="status">Loading sales orders…</p>}
     {data && !orders.length && <p className={panel}>No sales orders match this view.</p>}
-    <ul className="space-y-3">{orders.map(order => <li key={order._id}>
+    <ul className="space-y-3 flex flex-col gap-3">{orders.map(order => <li key={order._id}>
       <Link href={`${root}/${order._id}`} className={`${panel} flex flex-wrap items-center justify-between gap-3 hover:bg-current/5`}>
         <div><p className="text-xs font-medium">{order.number}</p><h2 className="text-lg font-semibold">{order.customerName}</h2>
           <p className="text-sm">{order.lines.length} product {order.lines.length === 1 ? 'line' : 'lines'}{order.requestedDispatchDate ? ` · Requested ${order.requestedDispatchDate}` : ''}</p></div>

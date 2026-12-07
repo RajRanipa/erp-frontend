@@ -34,7 +34,7 @@ export default function OfficeDispatch() {
     {error && <p role="alert" className="text-red-500">{error}</p>}
     {!data && !error && <p role="status" className={panelClass}>Loading dispatch orders…</p>}
     {data && !orders.length && <p className={panelClass}>{status ? 'No recent orders match this status.' : 'No dispatch orders yet.'}</p>}
-    {orders.length > 0 && <ul className="space-y-3">
+    {orders.length > 0 && <ul className="space-y-3 flex flex-col gap-3">
       {orders.map(order => <li key={order._id}>
         <Link href={`${dispatchPath}/${order._id}`} className={`${panelClass} grid items-center gap-4 transition hover:bg-current/5 focus-visible:outline-2 sm:grid-cols-[1fr_minmax(12rem,1fr)_auto]`}>
           <div className="min-w-0 space-y-1">
