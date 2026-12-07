@@ -75,7 +75,7 @@ export default function DispatchOrderDetail() {
     finally { setCancelling(false); }
   }
 
-  return <main className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+  return <div className="space-y-5 flex flex-col gap-3">
     <div className="flex flex-wrap justify-between gap-3"><DispatchBack /><button type="button" className={actionClass} onClick={refresh}>Refresh</button></div>
     {error && <p role="alert" className="text-red-500">{error}</p>}
     {!order && !error && <p role="status" className={panelClass}>Loading order…</p>}
@@ -99,5 +99,5 @@ export default function DispatchOrderDetail() {
       {status === 'ASSIGNED' && <button type="button" className={`${actionClass} text-red-600 dark:text-red-400 disabled:opacity-50`} disabled={cancelling} onClick={cancel}>{cancelling ? 'Cancelling…' : 'Cancel order'}</button>}
       {cancelError && <p role="alert" className="text-red-500">{cancelError}</p>}
     </>}
-  </main>;
+  </div>;
 }

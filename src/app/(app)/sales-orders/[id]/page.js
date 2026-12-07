@@ -71,7 +71,7 @@ export default function SalesOrderDetail() {
     catch (cause) { setError(getApiErrorMessage(cause)); }
     finally { setCancelling(false); }
   }
-  return <section className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+  return <section className="space-y-5 flex flex-col gap-3">
     <div className="flex justify-between gap-2"><Link href={root} className={secondary}>← Sales Orders</Link><button type="button" className={secondary} onClick={() => mutate()}>Refresh</button></div>
     {(message || error) && <p role="alert" className="text-red-500">{message || error}</p>}
     {!order && !message && <p role="status">Loading sales order…</p>}
