@@ -8,7 +8,7 @@ import { actionClass, dispatchPath, DispatchStatus, LoadProgress, orderedUnits, 
 export default function OfficeDispatch() {
   const { can } = useAuthz();
   const allowed = can('dispatch:manage');
-  const { data, error, refresh } = useDispatchData(ordersEndpoint, allowed, true);
+  const { data, error, refresh } = useDispatchData(`${ordersEndpoint}?view=summary`, allowed, true);
   const [status, setStatus] = useState('');
   const orders = (data || []).filter(order => !status || order.status === status);
 

@@ -43,8 +43,9 @@ const ROUTE_PERM = [
   { route: '/warehouse', perm: 'warehouse:read' },
   { route: '/users', perm: 'users:read' },
   { route: '/users/invite', perm: ['users:invite:read', 'users:invite:create'] },
-  { route: '/settings', perm: 'settings:read' },
+  { route: '/settings', perm: ['settings:read', 'notifications:production:manage'] },
   { route: '/settings/myaccount', perm: null },
+  { route: '/settings/production-reports', perm: 'notifications:production:manage' },
   { route: '/settings/role&permisstions', perm: [
     'roles:read',
     'permissions:read',

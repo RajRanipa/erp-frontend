@@ -102,7 +102,9 @@ export default function ItemSelectInput({
         const params = JSON.parse(requestKey);
         const { data } = searchItems
           ? await searchItems(params, controller.signal)
-          : await axiosInstance.get('/api/item-master/items', { params, signal: controller.signal });
+          : await axiosInstance.get('/api/item-master/items', {
+            params: { ...params, view: 'picker' }, signal: controller.signal,
+          });
         if (!controller.signal.aborted) setResult({ key: requestKey, items: Array.isArray(data) ? data : EMPTY_ITEMS, error: '' });
       } catch (error) {
         if (!controller.signal.aborted) setResult({ key: requestKey, items: EMPTY_ITEMS, error: getApiErrorMessage(error, 'Unable to search items') });

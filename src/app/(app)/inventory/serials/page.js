@@ -26,7 +26,7 @@ export default function InventorySerialRegistryPage() {
   const load = useCallback(async () => {
     try {
       const response = await axiosInstance.get('/api/inventory/serials', {
-        params: { limit: 500 },
+        params: { limit: 500, view: 'registry' },
       });
       setSerials(response.data || []);
       setSelected([]);
@@ -45,7 +45,6 @@ export default function InventorySerialRegistryPage() {
     const sku = skuFilter.trim().toLowerCase();
     const status = qualityStatusFilter.trim().toUpperCase();
     const targetDate = dateFilter ? String(dateFilter).trim() : '';
-    console.log("1.visible -> sNo, sku, status, targetDate", sNo, sku, status, targetDate);
     if (!sNo && !sku && !status && !targetDate) return serials;
 
     return serials.filter(serial => {
@@ -80,8 +79,6 @@ export default function InventorySerialRegistryPage() {
     // Abort if no criteria is filled
     if (!sNo && !sku && !status && !date) return;
     
-    console.log("2. sNo, sku, status, date", sNo, sku, status, date);
-    console.log("executedServerQueries", executedServerQueries)
     const queryKey = `${sNo}__${sku}__${status}__${date}`;
     if (executedServerQueries.current.has(queryKey)) return;
 
@@ -97,6 +94,7 @@ export default function InventorySerialRegistryPage() {
             qualityStatus: status || undefined,
             date: date || undefined,
             limit: 50,
+            view: 'registry',
           };
 
           const response = await axiosInstance.get('/api/inventory/serials', { params });

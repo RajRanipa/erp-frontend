@@ -54,7 +54,7 @@ export default function InventoryControlPage() {
       } else {
         const response = await axiosInstance.get('/api/inventory/stock', { signal, params: {
           search: search.trim() || undefined, qualityStatus: qualityStatus || undefined,
-          ...(activeTab === 'PACKING' ? { view: 'packing' } : { limit: 200 }),
+          ...(activeTab === 'PACKING' ? { view: 'packing' } : { view: 'control', limit: 200 }),
         } });
         if (!signal?.aborted) (activeTab === 'PACKING' ? setPackingStock : setStock)(response.data || []);
       }

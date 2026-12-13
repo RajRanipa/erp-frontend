@@ -326,7 +326,7 @@ export default function CampaignReportPage() {
         {!loading &&<div>
           <div className="border-b border-white-100 px-5 py-4">
             <h2 className="text-lg font-semibold">Production summary</h2>
-            <p className="mt-1 text-sm text-white-500">Grouped in the same operational shape used for daily email and WhatsApp reporting.</p>
+            <p className="mt-1 text-sm text-white-500">Grouped the same way as the daily production reports.</p>
           </div>
           <div className="overflow-x-auto">
             <table className="min-w-full">

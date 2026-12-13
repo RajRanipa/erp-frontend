@@ -12,6 +12,7 @@ import { cn } from '../../utils/cn';
  *
  * Props:
  *  - label?: string
+ *  - labelPlacement?: 'above' | 'inline'
  *  - name: string
  *  - checked?: boolean
  *  - onChange?: (e) => void
@@ -29,6 +30,7 @@ import { cn } from '../../utils/cn';
  */
 const CheckBox = ({
     label,
+    labelPlacement = 'above',
     name,
     checked = false,
     onChange,
@@ -71,6 +73,9 @@ const CheckBox = ({
     }, [err, internalErr]);
 
     const errorId = displayErr ? `${id || name}-error` : undefined;
+    const inlineLabel = labelPlacement === 'inline';
+    const infoId = inlineLabel && info ? `${id || name}-description` : undefined;
+    const Control = inlineLabel ? 'label' : 'div';
 
     const handleBlur = (e) => {
         setTouched(true);
@@ -85,20 +90,22 @@ const CheckBox = ({
 
     return (
         <div className={cn(`mb-5 w-full relative ${parent_className}`)}>
-            {label && (
+            {label && !inlineLabel && (
                 <label htmlFor={id || name} className="block text-sm font-medium text-primary-text mb-1">
                     {label}
                     {required && <span className="text-error ml-1">*</span>}
                 </label>
             )}
 
-            <div
+            <Control
+                htmlFor={inlineLabel ? id || name : undefined}
                 className={cn(
                     'flex items-center gap-2 rounded-lg border px-3 py-2',
                     displayErr ? 'border-error' : 'border-white-100',
                     readOnly ? 'bg-black-200 pointer-events-none' : '',
                     checked ? 'bg-action/10 border-action' : '',
-                    focused ? 'border-blue-500 ring-3 ring-blue-500/20' : ''
+                    focused ? 'border-blue-500 ring-3 ring-blue-500/20' : '',
+                    inlineLabel ? (disabled ? 'cursor-not-allowed opacity-75' : 'cursor-pointer') : '',
                 )}
             >
                 <input
@@ -110,7 +117,7 @@ const CheckBox = ({
                     onChange={handleChange}
                     onBlur={handleBlur}
                     aria-invalid={!!displayErr}
-                    aria-describedby={errorId}
+                    aria-describedby={[errorId, infoId].filter(Boolean).join(' ') || undefined}
                     disabled={disabled}
                     className={cn(
                         `block w-4 h-4 rounded-lg border-white-200 text-blue-600 focus:outline-none
@@ -131,7 +138,7 @@ const CheckBox = ({
        peer-checked:before:translate-x-5"></div>
                     <span className="ml-3 text-sm font-medium text-most-text">Enable feature</span>
                 </label> */}
-            </div>
+            </Control>
 
             {displayErr && (
                 <p id={errorId} className="mt-1 text-sm text-error absolute">
@@ -142,7 +149,7 @@ const CheckBox = ({
                 <p className="mt-1 text-sm text-white-500 absolute">{info}</p>
             )}
             {!readOnly && info && (
-                <p className="mt-1 text-xs text-white-500 flex-1">{info}</p>
+                <p id={infoId} className={cn('mt-1 text-xs text-white-500 flex-1', inlineLabel && 'px-3 break-all')}>{info}</p>
             )}
         </div>
     );

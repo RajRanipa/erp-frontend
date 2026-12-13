@@ -59,6 +59,7 @@ export default function InventoryOperationsPage() {
   const [stock, setStock] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [gatewayRecovery, setGatewayRecovery] = useState({ records: [], total: 0 });
+  const [loadingRecovery, setLoadingRecovery] = useState(false);
   const [selectedRecoveryIds, setSelectedRecoveryIds] = useState([]);
   const [recoveryCampaignId, setRecoveryCampaignId] = useState('');
   const [replayingGateway, setReplayingGateway] = useState(false);
@@ -86,26 +87,40 @@ export default function InventoryOperationsPage() {
     itemId: '', fromWarehouseId: '', toWarehouseId: '', quantity: '', note: '',
   });
 
-  const load = useCallback(async () => {
+  const needsStock = (tab === 'PACK' && canPack) || (tab === 'ISSUE' && canIssue);
+  const needsCampaigns = canReceiveProduction && ['MANUAL_PRODUCTION', 'GATEWAY_RECOVERY'].includes(tab);
+  const needsRecovery = canReceiveProduction && tab === 'GATEWAY_RECOVERY';
+  const load = useCallback(async signal => {
+    if (needsRecovery) setLoadingRecovery(true);
     try {
       const [stockResponse, contextResponse, recoveryResponse] = await Promise.all([
-        axiosInstance.get('/api/inventory/stock', { params: { limit: 200 } }),
-        axiosInstance.get('/api/inventory/receipt-context').catch(() => ({ data: { campaigns: [] } })),
-        canReceiveProduction
-          ? axiosInstance.get('/api/inventory/gateway-recovery', { params: { limit: 100 } })
-          : Promise.resolve({ data: { records: [], total: 0 } }),
+        needsStock ? axiosInstance.get('/api/inventory/stock', {
+          params: { limit: 200, view: 'packing-options' }, signal,
+        }) : null,
+        needsCampaigns ? axiosInstance.get('/api/inventory/receipt-context', { signal })
+          .catch(() => ({ data: { campaigns: [] } })) : null,
+        needsRecovery
+          ? axiosInstance.get('/api/inventory/gateway-recovery', { params: { limit: 100 }, signal })
+          : null,
       ]);
-      setStock(Array.isArray(stockResponse.data) ? stockResponse.data : []);
-      setCampaigns(contextResponse.data?.campaigns || []);
-      setGatewayRecovery({
+      if (signal?.aborted) return;
+      if (stockResponse) setStock(Array.isArray(stockResponse.data) ? stockResponse.data : []);
+      if (contextResponse) setCampaigns(contextResponse.data?.campaigns || []);
+      if (recoveryResponse) setGatewayRecovery({
         records: recoveryResponse.data?.records || [],
         total: Number(recoveryResponse.data?.total || 0),
       });
     } catch (error) {
-      Toast.error(apiMessage(error, 'Unable to load inventory operations'));
+      if (!signal?.aborted) Toast.error(apiMessage(error, 'Unable to load inventory operations'));
+    } finally {
+      if (needsRecovery && !signal?.aborted) setLoadingRecovery(false);
     }
-  }, [canReceiveProduction]);
-  useEffect(() => { load(); }, [load]);
+  }, [needsStock, needsCampaigns, needsRecovery]);
+  useEffect(() => {
+    const request = new AbortController();
+    load(request.signal);
+    return () => request.abort();
+  }, [load]);
   useEffect(() => {
     const allowedTabs = [
       canReceiveProduction && 'MANUAL_PRODUCTION',
@@ -435,11 +450,18 @@ export default function InventoryOperationsPage() {
       header: 'Posting status',
       render: row => (
         <div className="max-w-sm">
-          <div>{row.inventoryStatus || 'Pending'}</div>
+          <div>{row.inventoryRecovery?.reviewRequired ? 'Needs review' : (row.inventoryStatus || 'Pending')}</div>
           <div className="text-xs text-red-400">
             {row.requiresCampaign ? 'Original Campaign is missing. ' : ''}
             {row.inventoryLastError || ''}
           </div>
+          {Boolean(row.inventoryRecovery?.attempts) && (
+            <div className="text-xs text-secondary-text">
+              Attempts: {row.inventoryRecovery.attempts}
+              {row.inventoryRecovery.nextAttemptAt && !row.inventoryRecovery.reviewRequired
+                ? ` · Next retry: ${new Date(row.inventoryRecovery.nextAttemptAt).toLocaleString('en-IN')}` : ''}
+            </div>
+          )}
         </div>
       ),
     },
@@ -687,7 +709,7 @@ export default function InventoryOperationsPage() {
             columns={gatewayRecoveryColumns}
             data={gatewayRecovery.records}
             rowKey={row => row._id}
-            loading={false}
+            loading={loadingRecovery}
             pageSize={25}
             emptyMessage="Every saved gateway production record is posted to inventory."
           />

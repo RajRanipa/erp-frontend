@@ -113,6 +113,7 @@ export default function DocumentList({ kind }) {
     setState(current => ({ ...current, loading: true, error: '' }));
     try {
       const result = await config.list({
+        view: 'summary',
         search: deferredSearch,
         status,
         page,

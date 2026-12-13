@@ -18,7 +18,7 @@ export default function ProductionOrdersPage() {
     setLoading(true);
     try {
       const response = await axiosInstance.get('/api/manufacturing/orders', {
-        params: { status: status || undefined },
+        params: { status: status || undefined, view: 'summary' },
       });
       setRows(response.data || []);
     } catch (error) {

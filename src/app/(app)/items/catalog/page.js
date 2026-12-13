@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
@@ -64,31 +64,35 @@ export default function ItemMasterCatalogPage() {
   const [familyId, setFamilyId] = useState('');
   const [status, setStatus] = useState('');
 
-  // 1. Fetch only on filter/setup changes, omitting search from the API call
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [nextSetup, response] = await Promise.all([
-        setup ? Promise.resolve(setup) : itemMasterApi.setup(),
-        itemMasterApi.list({
+  useEffect(() => {
+    const controller = new AbortController();
+    itemMasterApi.setup({ signal: controller.signal }).then(setSetup).catch(error => {
+      if (!controller.signal.aborted) Toast.error(apiErrorMessage(error, 'Unable to load Item Master filters'));
+    });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true);
+      try {
+        const response = await itemMasterApi.list({
+          view: 'catalog',
           familyId: familyId || undefined,
           status: status || undefined,
-          limit: 100, // Increase limit if you need all records client-side
-        }),
-      ]);
-      setSetup(nextSetup);
-      setRows(response.data || []);
-    } catch (error) {
-      Toast.error(apiErrorMessage(error, 'Unable to load Item Master'));
-    } finally {
-      setLoading(false);
+          limit: 100,
+        }, { signal: controller.signal });
+        if (!controller.signal.aborted) setRows(response.data || []);
+      } catch (error) {
+        if (!controller.signal.aborted) Toast.error(apiErrorMessage(error, 'Unable to load Item Master'));
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }
-  }, [setup, familyId, status]);
-
-  // 2. Fetch data directly when family or status changes.
-  useEffect(() => {
     load();
-  }, [load]);
+    return () => controller.abort();
+  }, [familyId, status]);
 
   // 3. Filter data locally in memory
   const filteredRows = useMemo(() => {

@@ -28,6 +28,9 @@ export default function SettingLayout({ children }) {
             Roles &amp; Permissions
           </NavLink>
           }
+          {can('notifications:production:manage') && (
+            <NavLink href="/settings/production-reports">Production Reports</NavLink>
+          )}
         </div>
         <div className='flex gap-2 relative'>
           

@@ -37,14 +37,14 @@ const sanitizeEditContext = context => context && typeof context === 'object'
   : context;
 
 export const itemMasterApi = {
-  setup: async () =>
-    sanitizeSetup((await axiosInstance.get('/api/item-master/setup')).data),
+  setup: async options =>
+    sanitizeSetup((await axiosInstance.get('/api/item-master/setup', options)).data),
   form: async familyId =>
     sanitizeForm(
       (await axiosInstance.get(`/api/item-master/families/${familyId}/form`)).data,
     ),
-  list: async params => {
-    const response = await axiosInstance.get('/api/item-master/items', { params });
+  list: async (params, options) => {
+    const response = await axiosInstance.get('/api/item-master/items', { ...options, params });
     return { ...response, data: (response.data || []).map(sanitizeItem) };
   },
   get: async id =>

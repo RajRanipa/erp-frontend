@@ -52,7 +52,7 @@ const Sidebar = ({ open, setOpen }) => {
       { name: 'Business Partners', href: '/parties', icon: '🤝', permission: 'parties:read' },
       { name: 'Warehouses', href: '/warehouses', icon: '🏬', permission: 'warehouses:read' },
       { name: 'Users', href: '/users', icon: '👤', permission: 'users:read' },
-      { name: 'Settings', href: '/settings', icon: '⚙️', permission: 'settings:read' },
+      { name: 'Settings', href: '/settings', icon: '⚙️', permissionsAny: ['settings:read', 'notifications:production:manage'] },
     ],
     []
   );

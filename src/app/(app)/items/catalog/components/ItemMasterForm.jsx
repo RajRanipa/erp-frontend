@@ -177,9 +177,10 @@ export default function ItemMasterForm({
     }
     setSaving(true);
     try {
+      const payload = schema?.structuredSku ? { ...form, sku: undefined } : form;
       const response = itemId
-        ? await itemMasterApi.update(itemId, form)
-        : await itemMasterApi.create(form);
+        ? await itemMasterApi.update(itemId, payload)
+        : await itemMasterApi.create(payload);
       const saved = response.data;
       Toast.success(apiMessage(response, itemId ? 'Item updated' : 'Item created as Draft'));
       router.push(`/items/catalog/${saved?._id || itemId}`);
@@ -248,9 +249,9 @@ export default function ItemMasterForm({
             label="SKU"
             name="sku"
             value={form.sku}
-            placeholder="Auto-generated when blank"
+            placeholder={schema?.structuredSku ? 'Generated from specifications on save' : 'Auto-generated when blank'}
             onChange={event => setField('sku', event.target.value)}
-            disabled={!editable}
+            disabled={!editable || schema?.structuredSku}
           />
           <CustomInput
             label={`Minimum Stock${schema?.uomPolicy?.baseUom ? ` (${schema.uomPolicy.baseUom})` : ''}`}
@@ -290,6 +291,19 @@ export default function ItemMasterForm({
                 required: attribute.required,
                 disabled: !editable,
               };
+              if (schema.structuredSku && attribute.code === 'classification_temperature') {
+                return (
+                  <CustomInput
+                    key={attribute.code}
+                    {...common}
+                    type="number"
+                    min="0.001"
+                    step="any"
+                    placeholder="e.g. 1260"
+                    onChange={event => setAttribute(attribute.code, event.target.value)}
+                  />
+                );
+              }
               if (attribute.dataType === 'select') {
                 const options = (attribute.allowedValues || [])
                   .filter(option => option.active !== false)
@@ -336,7 +350,9 @@ export default function ItemMasterForm({
                   type={attribute.dataType === 'number' ? 'number' : attribute.dataType}
                   min={attribute.validation?.min ?? undefined}
                   max={attribute.validation?.max ?? undefined}
-                  step={attribute.dataType === 'number' ? 'any' : undefined}
+                  step={attribute.dataType === 'number'
+                    ? (schema.structuredSku && ['density', 'length', 'width', 'thickness'].includes(attribute.code) ? '1' : 'any')
+                    : undefined}
                   onChange={event => setAttribute(attribute.code, event.target.value)}
                 />
               );

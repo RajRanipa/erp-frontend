@@ -23,11 +23,13 @@ export default function RolePermissionsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [newRole, setNewRole] = useState(emptyRole);
   const { markPermissionsForRefresh } = useUser();
 
   const canRead = isOwner || (can('roles:read') && can('permissions:read'));
   const canCreate = isOwner || can('roles:create');
+  const canEdit = isOwner || can('roles:update');
   const canUpdate = isOwner || can('roles:permissions:update');
   const canDelete = isOwner || can('roles:delete');
 
@@ -123,17 +125,16 @@ export default function RolePermissionsPage() {
   const createRole = async () => {
     setSaving(true);
     try {
-      const response = await axiosInstance.post('/api/permissions/roles', {
-        ...newRole,
-        rank: Number(newRole.rank),
-        permissions: [],
-      });
+      const input = { ...newRole, rank: Number(newRole.rank) };
+      const response = editingId
+        ? await axiosInstance.patch(`/api/permissions/roles/${editingId}`, input)
+        : await axiosInstance.post('/api/permissions/roles', { ...input, permissions: [] });
       const created = response?.data?.data;
-      setRoles((current) => [...current, created].sort((a, b) => b.rank - a.rank));
+      setRoles((current) => [...current.filter(role => role.id !== created.id), created].sort((a, b) => b.rank - a.rank));
       setSelectedId(String(created.id));
       setCreateOpen(false);
       setNewRole(emptyRole);
-      Toast.success('Custom role created.');
+      Toast.success(editingId ? 'Role updated.' : 'Custom role created.');
     } catch (error) {
       Toast.error(error?.response?.data?.message || 'Failed to create role.');
     } finally {
@@ -142,7 +143,7 @@ export default function RolePermissionsPage() {
   };
 
   const archiveRole = async () => {
-    if (!selectedRole || selectedRole.isSystem) return;
+    if (!selectedRole || selectedRole.isOwner) return;
     const confirmed = await Toast.promise(`Archive the ${selectedRole.name} role?`, {
       title: 'Archive role',
       confirmLabel: 'Archive',
@@ -176,7 +177,9 @@ export default function RolePermissionsPage() {
           </p>
         </div>
         {canCreate && (
-          <button type="button" className="btn-secondary px-4 py-2" onClick={() => setCreateOpen(true)}>
+          <button type="button" className="btn-secondary px-4 py-2" onClick={() => {
+            setEditingId(null); setNewRole(emptyRole); setCreateOpen(true);
+          }}>
             New custom role
           </button>
         )}
@@ -200,7 +203,6 @@ export default function RolePermissionsPage() {
               </div>
               <div className="mt-1 flex items-center gap-2 text-xs text-white-500">
                 <span>Rank {role.rank}</span>
-                {role.isSystem && <span>System</span>}
                 {role.isOwner && <span className="text-amber-400">Protected</span>}
               </div>
             </button>
@@ -216,7 +218,14 @@ export default function RolePermissionsPage() {
                   <p className="text-sm text-white-500">{selectedRole.description || 'No description provided.'}</p>
                 </div>
                 <div className="flex gap-2">
-                  {canDelete && !selectedRole.isSystem && (
+                  {canEdit && !selectedRole.isOwner && (
+                    <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => {
+                      setEditingId(selectedRole.id);
+                      setNewRole(selectedRole);
+                      setCreateOpen(true);
+                    }}>Edit role</button>
+                  )}
+                  {canDelete && !selectedRole.isOwner && (
                     <button type="button" className="btn-danger px-3 py-1.5" onClick={archiveRole}>Archive role</button>
                   )}
                   {canUpdate && !selectedRole.isOwner && (
@@ -283,7 +292,7 @@ export default function RolePermissionsPage() {
       <Dialog
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create custom role"
+        title={editingId ? 'Edit role' : 'Create custom role'}
         size="sm"
         side="center"
         actions={(
@@ -295,7 +304,7 @@ export default function RolePermissionsPage() {
               disabled={newRole.name.trim().length < 2}
               onClick={createRole}
             >
-              Create role
+              {editingId ? 'Save role' : 'Create role'}
             </SubmitButton>
           </>
         )}
@@ -308,12 +317,12 @@ export default function RolePermissionsPage() {
             placeholder="Example: Purchase Supervisor"
             required
           />
-          <CustomInput
+          {!editingId && <CustomInput
             label="Role key"
             value={newRole.key}
             onChange={(event) => setNewRole((value) => ({ ...value, key: event.target.value }))}
             placeholder="Generated from name if empty"
-          />
+          />}
           <CustomInput
             label="Description"
             value={newRole.description}
