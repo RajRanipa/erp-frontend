@@ -1,6 +1,7 @@
 // src/app/context/UserContext.jsx
 'use client'
 import { axiosInstance } from '@/lib/axiosInstance';
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 
 const UserContext = createContext();
@@ -146,6 +147,7 @@ export const UserProvider = ({ children }) => {
 
   const value = {
     ...userState,
+    userName: formatDisplayName(userState.userName) || null,
     permissionsNeedsRefresh,
     setUserId,
     setCompanyId,

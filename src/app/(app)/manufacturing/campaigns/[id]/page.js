@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import BaseDatePicker from '@/Components/inputs/BaseDatePicker';
 import Table from '@/Components/layout/Table';
@@ -60,7 +62,7 @@ function InventoryBadge({ status }) {
 function ItemIdentity({ record }) {
   return (
     <div>
-      <p className="font-medium">{record.item?.name || 'Unmapped product'}</p>
+      <p className="font-medium">{formatDisplayName(record.item?.name) || 'Unmapped product'}</p>
       <p className="text-xs text-white-500">{record.family?.name || 'Unknown family'}</p>
       <p className="text-xs text-white-500">{record.item?.sku || 'UNMAPPED'}</p>
     </div>

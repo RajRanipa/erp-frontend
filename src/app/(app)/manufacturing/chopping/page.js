@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
@@ -52,7 +54,7 @@ export default function ChoppingBatchPage() {
         .map(row => ({
           key: `lot:${row._id}`,
           label:
-            `${row.itemId?.sku || ''} · ${row.itemId?.name || ''} · `
+            `${row.itemId?.sku || ''} · ${formatDisplayName(row.itemId?.name)} · `
             + `${row.available} ${row.baseUom} · ${row.lotId?.lotNo || ''}`,
           itemId: row.itemId?._id,
           warehouseId: row.warehouseId?._id,

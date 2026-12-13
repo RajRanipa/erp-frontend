@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { useEffect, useState } from 'react';
 import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
 import SerialBarcode from '../../components/SerialBarcode';
@@ -65,7 +67,7 @@ export default function InventorySerialDetailsPage({ params }) {
                   <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">
                     <span>✓</span> Authentic serial
                   </div>
-                  <h2 className="mt-4 text-2xl font-semibold">{trace.product?.name}</h2>
+                  <h2 className="mt-4 text-2xl font-semibold">{formatDisplayName(trace.product?.name)}</h2>
                   <p className="mt-1 text-slate-500">SKU {trace.product?.sku}</p>
                 </div>
                 <SerialBarcode serialNo={trace.serialNo} />

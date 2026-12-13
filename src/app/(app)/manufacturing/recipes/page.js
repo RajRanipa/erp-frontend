@@ -1,4 +1,6 @@
 'use client';
+
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 
@@ -88,7 +90,7 @@ export default function ManufacturingRecipesPage() {
     {
       key: 'output',
       header: 'Output Item',
-      render: row => `${row.outputItemId?.sku || ''} · ${row.outputItemId?.name || ''}`,
+      render: row => `${row.outputItemId?.sku || ''} · ${formatDisplayName(row.outputItemId?.name)}`,
     },
     { key: 'revision', header: 'Revision', align: 'right' },
     {

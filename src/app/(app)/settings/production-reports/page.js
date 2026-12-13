@@ -7,6 +7,7 @@ import CustomInput from '@/Components/inputs/CustomInput';
 import FormHolder from '@/Components/inputs/FormHolder';
 import { Spinner } from '@/Components/Loading';
 import { axiosInstance } from '@/lib/axiosInstance';
+import { formatDisplayName } from '@/utils/displayName.mjs';
 
 const endpoint = '/api/production/report-recipients';
 
@@ -78,7 +79,7 @@ export default function ProductionReportSettings() {
       <FormHolder title="Report recipients">
         <form className="flex flex-col gap-4" onSubmit={save}>
           <p className="text-sm text-secondary-text">
-            Recipients need production access. They can enable mobile alerts in Orient Factory → Settings → Notifications.
+            Recipients need production access. They can turn on Mobile notifications in Orient Factory → Settings → Notifications.
             Email follows each account’s preference. No recipients selected means no reports are sent.
           </p>
           {error && <p className="text-sm text-error" role="alert">{error}</p>}
@@ -102,7 +103,7 @@ export default function ProductionReportSettings() {
                   <CheckBox
                     key={person.id}
                     name={`report-recipient-${person.id}`}
-                    label={person.name || person.email}
+                    label={formatDisplayName(person.name) || person.email}
                     labelPlacement="inline"
                     info={`${person.email}${person.emailEnabled ? '' : ' · Email disabled'}`}
                     checked={selected.includes(person.id)}

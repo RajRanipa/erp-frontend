@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -39,7 +41,7 @@ function DispatchForm({ order, onClose }) {
       {!assignees.data.length && <p>No staff have dispatch execution permission.</p>}
       <div className="grid gap-x-4 sm:grid-cols-2">
         <AdaptiveSelectInput label="Warehouse" name="warehouseId" value={form.warehouseId} onChange={set('warehouseId')} options={warehouses.data.filter(row => row.status === 'active' || !row.status).map(row => ({ value: row._id, label: row.name }))} required force explicitSelection />
-        <AdaptiveSelectInput label="Dispatcher" name="assignedTo" value={form.assignedTo} onChange={set('assignedTo')} options={assignees.data.map(row => ({ value: row._id, label: row.name }))} required force explicitSelection />
+        <AdaptiveSelectInput label="Dispatcher" name="assignedTo" value={form.assignedTo} onChange={set('assignedTo')} options={assignees.data.map(row => ({ value: row._id, label: formatDisplayName(row.name) }))} required force explicitSelection />
         <CustomInput label="Vehicle number" name="vehicleNo" value={form.vehicleNo} onChange={set('vehicleNo')} required maxLength={32} />
       </div>
       <TextArea label="Loading instructions" name="notes" value={form.notes} onChange={set('notes')} maxLength={300} />
@@ -92,7 +94,7 @@ export default function SalesOrderDetail() {
       <section className={`${panel} space-y-3`}>
         <h2 className="font-semibold">Confirmed products</h2>
         <ul className="divide-y divide-current/15">{order.lines.map(line => <li key={line.itemId} className="flex flex-wrap justify-between gap-2 py-3">
-          <div><p className="font-medium">{line.name}</p>{lineSpec(line) && <p className="text-sm">{lineSpec(line)}</p>}<p className="text-xs opacity-70">SKU: {line.sku}</p></div>
+          <div><p className="font-medium">{formatDisplayName(line.name)}</p>{lineSpec(line) && <p className="text-sm">{lineSpec(line)}</p>}<p className="text-xs opacity-70">SKU: {line.sku}</p></div>
           <p className="font-semibold">{line.quantity} {line.baseUom}</p>
         </li>)}</ul>
       </section>

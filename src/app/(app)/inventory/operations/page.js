@@ -1,4 +1,6 @@
 'use client';
+
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 
@@ -425,7 +427,7 @@ export default function InventoryOperationsPage() {
       header: 'Specification',
       render: row => (
         <div className="text-sm">
-          <div>{row.itemId?.name || `Gateway product ${row.productCode}`}</div>
+          <div>{formatDisplayName(row.itemId?.name) || `Gateway product ${row.productCode}`}</div>
           <div className="text-xs text-secondary-text">
             {row.temperatureValue} °C · {row.densityValue} kg/m³ · Size code {row.sizeCode}
           </div>

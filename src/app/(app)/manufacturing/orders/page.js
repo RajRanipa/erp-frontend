@@ -1,4 +1,6 @@
 'use client';
+
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -42,7 +44,7 @@ export default function ProductionOrdersPage() {
     {
       key: 'item',
       header: 'Output Item',
-      render: row => `${row.outputItemId?.sku || ''} · ${row.outputItemId?.name || ''}`,
+      render: row => `${row.outputItemId?.sku || ''} · ${formatDisplayName(row.outputItemId?.name)}`,
     },
     {
       key: 'plannedQuantity',

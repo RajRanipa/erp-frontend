@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
@@ -68,7 +70,7 @@ export default function CreateDispatch() {
           <CustomInput label="Office reference" name="reference" required maxLength={100} value={form.reference} onChange={event => update('reference', event.target.value)} />
           <CustomInput label="Vehicle number" name="vehicleNo" required maxLength={32} value={form.vehicleNo} onChange={event => update('vehicleNo', event.target.value)} />
           <AdaptiveSelectInput label="Warehouse" name="warehouseId" placeholder="Select warehouse" required force explicitSelection value={form.warehouseId} onChange={event => update('warehouseId', event.target.value)} options={warehouses.data.map(row => ({ value: row._id, label: row.name }))} />
-          <AdaptiveSelectInput label="Dispatcher" name="assignedTo" placeholder="Search dispatcher by name" required force explicitSelection emptyMessage="No matching dispatchers" value={form.assignedTo} onChange={event => update('assignedTo', event.target.value)} options={assignees.data.map(row => ({ value: row._id, label: row.name }))} />
+          <AdaptiveSelectInput label="Dispatcher" name="assignedTo" placeholder="Search dispatcher by name" required force explicitSelection emptyMessage="No matching dispatchers" value={form.assignedTo} onChange={event => update('assignedTo', event.target.value)} options={assignees.data.map(row => ({ value: row._id, label: formatDisplayName(row.name) }))} />
         </div>
         <TextArea label="Loading notes" name="notes" maxLength={500} value={form.notes} onChange={event => update('notes', event.target.value)} />
       </section>

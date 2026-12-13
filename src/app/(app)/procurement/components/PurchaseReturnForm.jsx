@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubmitButton from '@/Components/buttons/SubmitButton';
@@ -125,7 +127,7 @@ export default function PurchaseReturnForm({ returnId = null }) {
     const activeLines = form.lines.filter(line => Number(line.qty) > 0);
     if (!activeLines.length) return setError('Enter a return quantity on at least one line.');
     const exceeds = activeLines.find(line => Number(line.qty) > line.available);
-    if (exceeds) return setError(`${exceeds.itemName} exceeds the returnable quantity.`);
+    if (exceeds) return setError(`${formatDisplayName(exceeds.itemName)} exceeds the returnable quantity.`);
     setSaving(true);
     setError('');
     try {
@@ -220,7 +222,7 @@ export default function PurchaseReturnForm({ returnId = null }) {
             <tbody className="divide-y divide-color-100">
               {form.lines.length ? form.lines.map(line => (
                 <tr key={line.goodsReceiptLineId}>
-                  <td className="px-4 py-3 font-medium">{line.itemName}</td>
+                  <td className="px-4 py-3 font-medium">{formatDisplayName(line.itemName)}</td>
                   <td className="px-4 py-3">{line.available} {line.uom}</td>
                   <td className="px-4 py-3">
                     <input

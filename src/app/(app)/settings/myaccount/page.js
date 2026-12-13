@@ -8,6 +8,7 @@ import CustomInput from '@/Components/inputs/CustomInput';
 import CheckBox from '@/Components/inputs/CheckBox';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { axiosInstance, clearAccessTokenTimer } from '@/lib/axiosInstance';
+import { formatDisplayName } from '@/utils/displayName.mjs';
 
 const TABS = ['Profile', 'Security', 'Sessions', 'Preferences'];
 
@@ -46,8 +47,9 @@ export default function MyAccount() {
           inAppAlerts: account?.preferences?.notifications?.inAppAlerts ?? true,
         },
       };
-      setProfile({ fullName: account?.fullName || '', email: account?.email || '' });
-      setInitialName(account?.fullName || '');
+      const fullName = formatDisplayName(account?.fullName);
+      setProfile({ fullName, email: account?.email || '' });
+      setInitialName(fullName);
       setPreferences(nextPreferences);
       setInitialPreferences(JSON.stringify(nextPreferences));
     } catch (error) {
@@ -91,8 +93,9 @@ export default function MyAccount() {
     setLoading(true);
     try {
       const response = await axiosInstance.put('/api/myaccount/profile', { fullName: profile.fullName });
-      const updatedName = response?.data?.user?.fullName || profile.fullName;
+      const updatedName = formatDisplayName(response?.data?.user?.fullName || profile.fullName);
       setInitialName(updatedName);
+      setProfile(current => current.fullName === profile.fullName ? { ...current, fullName: updatedName } : current);
       userContext.setUserName(updatedName);
       Toast.success('Profile updated.');
     } catch (error) {

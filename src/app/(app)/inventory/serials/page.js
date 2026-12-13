@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { axiosInstance } from '@/lib/axiosInstance';
 import { Toast } from '@/Components/toast';
@@ -223,7 +225,7 @@ export default function InventorySerialRegistryPage() {
                   </td>
                   <td className="p-3 font-mono font-medium">{serial.serialNo}</td>
                   <td className="p-3">
-                    <p>{serial.itemId?.name || '—'}</p>
+                    <p>{formatDisplayName(serial.itemId?.name) || '—'}</p>
                     <p className="text-xs text-secondary-text">{serial.itemId?.sku || '—'}</p>
                   </td>
                   <td className="p-3">

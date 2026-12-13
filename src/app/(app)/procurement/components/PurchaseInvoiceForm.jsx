@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubmitButton from '@/Components/buttons/SubmitButton';
@@ -247,7 +249,7 @@ export default function PurchaseInvoiceForm({ invoiceId = null }) {
             <tbody className="divide-y divide-color-100">
               {form.lines.length ? form.lines.map(line => (
                 <tr key={line.poLineId}>
-                  <td className="px-4 py-3 font-medium">{line.itemName}</td>
+                  <td className="px-4 py-3 font-medium">{formatDisplayName(line.itemName)}</td>
                   <td className="px-4 py-3">{line.orderedQty} {line.uom}</td>
                   <td className={`px-4 py-3 ${line.netAccepted === 0 ? 'text-orange-500' : 'text-emerald-500'}`}>
                     {line.netAccepted} {line.uom}

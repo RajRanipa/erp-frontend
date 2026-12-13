@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubmitButton from '@/Components/buttons/SubmitButton';
@@ -157,7 +159,7 @@ export default function GoodsReceiptForm({ receiptId = null }) {
       Number(line.acceptedQty || 0) + Number(line.quarantinedQty || 0)
       > Number(line.outstanding)
     ));
-    if (exceeds) return setError(`${exceeds.itemName} exceeds its outstanding quantity.`);
+    if (exceeds) return setError(`${formatDisplayName(exceeds.itemName)} exceeds its outstanding quantity.`);
 
     setSaving(true);
     setError('');
@@ -281,7 +283,7 @@ export default function GoodsReceiptForm({ receiptId = null }) {
               {form.lines.length ? form.lines.map(line => (
                 <tr key={line.poLineId}>
                   <td className="px-3 py-2">
-                    <p className="font-medium">{line.itemName}</p>
+                    <p className="font-medium">{formatDisplayName(line.itemName)}</p>
                     <p className="text-xs uppercase text-secondary-text/55">{line.categoryKey} · {line.uom}</p>
                   </td>
                   <td className="px-3 py-2 font-medium">{line.outstanding} {line.uom}</td>

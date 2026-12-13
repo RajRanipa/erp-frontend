@@ -8,6 +8,7 @@ import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
 import useAuthz from '@/hooks/useAuthz';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import ProcurementStatusBadge from './ProcurementStatusBadge';
 import { ErrorBanner, PageTitle, inputClass } from './ProcurementUI';
 import {
@@ -144,9 +145,10 @@ function LineTable({ kind, document }) {
         ? ['Item', 'Quantity', 'UOM', 'Batch', 'Bin', 'Reason', 'Remarks']
         : ['Item', 'Quantity', 'UOM', 'Unit price', 'Discount', 'Tax', 'Total'];
   const cells = line => {
+    const itemName = formatDisplayName(line.itemName);
     if (kind === 'orders') {
       return [
-        line.itemName,
+        itemName,
         line.categoryKey,
         `${line.orderedQty} ${line.uom}`,
         line.acceptedQty,
@@ -158,7 +160,7 @@ function LineTable({ kind, document }) {
     }
     if (kind === 'receipts') {
       return [
-        line.itemName,
+        itemName,
         `${line.receivedQty} ${line.uom}`,
         line.acceptedQty,
         line.rejectedQty,
@@ -170,7 +172,7 @@ function LineTable({ kind, document }) {
     }
     if (kind === 'returns') {
       return [
-        line.itemName,
+        itemName,
         line.qty,
         line.uom,
         line.batchNo || '—',
@@ -180,7 +182,7 @@ function LineTable({ kind, document }) {
       ];
     }
     return [
-      line.itemName,
+      itemName,
       line.invoicedQty,
       line.uom,
       money(line.unitPrice, document.currency),
@@ -309,7 +311,7 @@ export default function DocumentDetail({ kind, id }) {
       ) > 0.000001;
     });
     if (incomplete) {
-      setError(`Resolve the full pending quantity for ${incomplete.itemName}.`);
+      setError(`Resolve the full pending quantity for ${formatDisplayName(incomplete.itemName)}.`);
       return;
     }
     setWorking('resolve-inspection');
@@ -432,7 +434,7 @@ export default function DocumentDetail({ kind, id }) {
               return (
                 <div key={line._id} className="grid items-end gap-3 rounded-lg border border-amber-500/20 bg-secondary p-3 md:grid-cols-[minmax(180px,1fr)_140px_140px]">
                   <div>
-                    <p className="font-medium">{line.itemName}</p>
+                    <p className="font-medium">{formatDisplayName(line.itemName)}</p>
                     <p className="text-xs text-secondary-text/55">
                       Pending {pending} {line.uom} · {line.batchNo || 'No batch'}
                     </p>
@@ -524,7 +526,7 @@ export default function DocumentDetail({ kind, id }) {
                   <p className="font-medium">{entry.action?.replaceAll('_', ' ')}</p>
                   <p className="text-xs text-secondary-text/55">
                     {new Date(entry.at).toLocaleString('en-IN')}
-                    {entry.by?.fullName ? ` · ${entry.by.fullName}` : ''}
+                    {entry.by?.fullName ? ` · ${formatDisplayName(entry.by.fullName)}` : ''}
                   </p>
                   {entry.note && <p className="mt-1 text-secondary-text/75">{entry.note}</p>}
                 </div>

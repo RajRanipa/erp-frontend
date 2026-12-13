@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
 import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from './AdaptiveSelectInput';
 
 const EMPTY_ITEMS = [];
@@ -22,7 +23,7 @@ function itemOption(item) {
   const other = attributes.filter(attribute => !['classification_temperature', 'density', ...(hasSize ? weightAndSizeCodes : [])].includes(attribute.code))
     .map(display).filter(Boolean);
   const family = item.familyId?.name || item.itemClassId?.name || item.categoryKey;
-  const label = item.name || item.label || item.sku || 'Unnamed item';
+  const label = formatDisplayName(item.name) || item.label || item.sku || 'Unnamed item';
   const meta = [item.sku, family, item.grade, item.baseUom || item.UOM].filter(Boolean).join(' · ');
   const packing = Array.isArray(item.packingLabels) ? item.packingLabels.join(' · ') || 'No available stock' : '';
   return {
@@ -48,7 +49,7 @@ export function ItemStockAvailability({ item }) {
 
 const renderItem = ({ label, item, temperature, density, size, other, meta, packing }) => (
   <div>
-    <div className="capitalize">{label}</div>
+    <div>{label}</div>
     {(temperature || density || size || other.length > 0) && (
       <div className="flex flex-wrap gap-x-2 text-sm text-secondary-text">
         {temperature && <span className="text-blue-400">{temperature}</span>}

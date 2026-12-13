@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { use, useCallback, useEffect, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
@@ -163,7 +165,7 @@ export default function ProductionOrderDetailPage({ params }) {
         <div>
           <h1 className="text-xl font-semibold">{order.orderNo}</h1>
           <p className="mt-1 text-sm text-secondary-text">
-            {order.outputItemId?.sku} · {order.outputItemId?.name} · {order.status}
+            {order.outputItemId?.sku} · {formatDisplayName(order.outputItemId?.name)} · {order.status}
           </p>
         </div>
         {canUpdate && order.status === 'DRAFT' && (
@@ -195,7 +197,7 @@ export default function ProductionOrderDetailPage({ params }) {
             {
               key: 'item',
               header: 'Item',
-              render: row => `${row.itemId?.sku || ''} · ${row.itemId?.name || ''}`,
+              render: row => `${row.itemId?.sku || ''} · ${formatDisplayName(row.itemId?.name)}`,
             },
             { key: 'stage', header: 'Issue stage' },
             {

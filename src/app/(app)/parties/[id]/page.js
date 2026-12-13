@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import React, { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useParty } from '../hooks/useParty';
@@ -201,7 +203,7 @@ export default function PartyViewPage() {
           <Field label="Lifecycle" value={party.lifecycleStage} />
           <Field label="Priority" value={party.priority} />
           <Field label="Lead source" value={party.leadSource} />
-          <Field label="Account owner" value={party.accountOwner?.fullName} />
+          <Field label="Account owner" value={formatDisplayName(party.accountOwner?.fullName)} />
         </div>
       </Section>
 
@@ -329,8 +331,8 @@ export default function PartyViewPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 bg-white-100 p-4 rounded-xl">
           <Field label="Completeness" value={`${party.dataQuality?.score || 0}%`} />
           <Field label="Missing information" value={(party.dataQuality?.missing || []).join(', ')} />
-          <Field label="Created by" value={party.createdBy?.fullName} />
-          <Field label="Updated by" value={party.updatedBy?.fullName} />
+          <Field label="Created by" value={formatDisplayName(party.createdBy?.fullName)} />
+          <Field label="Updated by" value={formatDisplayName(party.updatedBy?.fullName)} />
           <Field
             label="Updated at"
             value={party.updatedAt ? new Date(party.updatedAt).toLocaleString() : ''}

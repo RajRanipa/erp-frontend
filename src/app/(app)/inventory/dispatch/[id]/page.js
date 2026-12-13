@@ -1,5 +1,7 @@
 'use client';
 
+import { formatDisplayName } from '@/utils/displayName.mjs';
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -23,7 +25,7 @@ function ProductCard({ line, scans, status }) {
   const tempColor = temperature === 1425 ? 'bg-red-500/15 text-red-700 dark:text-red-300' : temperature === 1260 ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300' : 'bg-current/10';
   const tempDisplay = display('classification_temperature', '°C');
   const packing = line.packingLabels?.length ? line.packingLabels.join(' · ') : Array.isArray(line.packingLabels) && status === 'ASSIGNED' ? 'No matching stock' : 'Not recorded';
-  const name = line.name || product.name || 'Item';
+  const name = formatDisplayName(line.name || product.name) || 'Item';
   const completed = status === 'COMPLETED';
   return <article className={`${panelClass} min-w-0 space-y-4`}>
     <h3 className="break-words text-lg font-semibold">{name}</h3>

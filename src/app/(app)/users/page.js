@@ -1,4 +1,6 @@
 'use client';
+
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -110,7 +112,7 @@ export default function ManageUsersPage() {
   const changeMembershipStatus = useCallback(async (member, nextStatus) => {
     const action = nextStatus === 'active' ? 'restore' : 'suspend';
     const confirmed = await Toast.promise(
-      `${action === 'restore' ? 'Restore' : 'Suspend'} ${member.fullName}?`,
+      `${action === 'restore' ? 'Restore' : 'Suspend'} ${formatDisplayName(member.fullName)}?`,
       {
         title: `${action === 'restore' ? 'Restore' : 'Suspend'} member`,
         confirmLabel: action === 'restore' ? 'Restore' : 'Suspend',
@@ -137,7 +139,7 @@ export default function ManageUsersPage() {
       header: 'Member',
       render: (member) => (
         <div className="min-w-[220px]">
-          <div className="font-medium text-most-text">{member.fullName}</div>
+          <div className="font-medium text-most-text">{formatDisplayName(member.fullName)}</div>
           <div className="text-xs text-white-500">{member.email}</div>
         </div>
       ),
@@ -291,7 +293,7 @@ export default function ManageUsersPage() {
       >
         <div className="p-2">
           <p className="mb-4 text-sm text-white-500">
-            Changing {roleDialog?.fullName}&apos;s role revokes their company sessions.
+            Changing {formatDisplayName(roleDialog?.fullName)}&apos;s role revokes their company sessions.
           </p>
           <RoleSelect
             label="New role"

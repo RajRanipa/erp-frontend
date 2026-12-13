@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import Table from '@/Components/layout/Table';
 import { mapDimension, mapPacking, mapTemperature } from '@/utils/FGP';
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import { useHighlight } from '@/hooks/useHighlight';
 
 /**
@@ -69,7 +70,7 @@ export default function ProductionTable({
         key: 'item',
         header: 'Item',
         sortable: true,
-        render: (r) => r.item?.name || '—',
+        render: (r) => formatDisplayName(r.item?.name) || '—',
       },
       {
         key: 'family',

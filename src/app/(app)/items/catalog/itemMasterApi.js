@@ -1,6 +1,7 @@
 'use client';
 
 import { axiosInstance } from '@/lib/axiosInstance';
+import { formatDisplayName } from '@/utils/displayName.mjs';
 
 // Compatibility guard for databases that have not completed item cleanup yet.
 // The backend migration removes this field permanently; the frontend must
@@ -9,8 +10,16 @@ const REMOVED_ATTRIBUTE_CODES = new Set(['material_class']);
 const supportedAttributes = attributes =>
   (attributes || []).filter(attribute => !REMOVED_ATTRIBUTE_CODES.has(attribute.code));
 const sanitizeItem = item => item && typeof item === 'object'
-  ? { ...item, attributes: supportedAttributes(item.attributes) }
+  ? { ...item, name: formatDisplayName(item.name), attributes: supportedAttributes(item.attributes) }
   : item;
+const formatReferenceOptions = options => Array.isArray(options) ? options.map(option => {
+  if (typeof option?.label !== 'string') return option;
+  const marker = ' — ';
+  const nameIndex = option.label.indexOf(marker);
+  if (nameIndex < 0) return option;
+  const split = nameIndex + marker.length;
+  return { ...option, label: option.label.slice(0, split) + formatDisplayName(option.label.slice(split)) };
+}) : options;
 const sanitizeSetup = setup => setup && typeof setup === 'object'
   ? {
       ...setup,
@@ -33,6 +42,11 @@ const sanitizeEditContext = context => context && typeof context === 'object'
       item: sanitizeItem(context.item),
       setup: sanitizeSetup(context.setup),
       form: sanitizeForm(context.form),
+      ...(context.referenceOptions && {
+        referenceOptions: Object.fromEntries(Object.entries(context.referenceOptions).map(([code, options]) => [
+          code, formatReferenceOptions(options),
+        ])),
+      }),
     }
   : context;
 
@@ -54,7 +68,7 @@ export const itemMasterApi = {
       (await axiosInstance.get(`/api/item-master/items/${id}/edit-context`)).data,
     ),
   options: async params =>
-    (await axiosInstance.get('/api/item-master/items/options', { params })).data,
+    formatReferenceOptions((await axiosInstance.get('/api/item-master/items/options', { params })).data),
   create: async payload =>
     axiosInstance.post('/api/item-master/items', sanitizePayload(payload)),
   update: async (id, payload) =>

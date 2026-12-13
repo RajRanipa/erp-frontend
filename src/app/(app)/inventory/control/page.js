@@ -1,4 +1,6 @@
 'use client';
+
+import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -107,7 +109,7 @@ export default function InventoryControlPage() {
       header: 'Item',
       render: row => (
         <div>
-          <div className="font-medium">{row.itemId?.name || '—'}</div>
+          <div className="font-medium">{formatDisplayName(row.itemId?.name) || '—'}</div>
           <div className="text-xs text-secondary-text">{row.itemId?.sku}</div>
         </div>
       ),
@@ -204,7 +206,7 @@ export default function InventoryControlPage() {
       key: 'entries',
       header: 'Entries',
       render: row => row.entries.map(entry =>
-        `${entry.direction} ${entry.quantity} ${entry.baseUom} ${entry.itemId?.name || ''}`
+        `${entry.direction} ${entry.quantity} ${entry.baseUom} ${formatDisplayName(entry.itemId?.name)}`
       ).join(' | '),
     },
     {
@@ -221,7 +223,7 @@ export default function InventoryControlPage() {
       header: 'Blanket Item',
       render: row => (
       <span className='flex flex-col'>
-        <span>{row.item?.name || ''}</span>
+        <span>{formatDisplayName(row.item?.name)}</span>
         <span className='text-sm text-white-600'>{row.item?.sku || '' }</span>
       </span>),
     },
