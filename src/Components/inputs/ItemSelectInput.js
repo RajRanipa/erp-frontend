@@ -10,6 +10,15 @@ const EMPTY_ITEMS = [];
 const idOf = item => String(item?._id ?? item?.value ?? '');
 const CAPABILITIES = ['inventory', 'purchasable', 'manufacturable', 'consumable', 'sellable'];
 
+function attributeText(attribute, unit) {
+  if (!attribute) return '';
+  const value = attribute.displayValue || attribute.normalizedValue || '';
+  const raw = String(attribute.normalizedValue ?? '');
+  if (!value) return '';
+  return unit && (String(value) === raw || Number.isFinite(Number(value)))
+    ? `${value} ${unit}` : value;
+}
+
 function itemOption(item) {
   const attributes = Array.isArray(item.attributes) ? item.attributes : [];
   const byCode = new Map(attributes.map(attribute => [attribute.code, attribute]));
@@ -17,8 +26,8 @@ function itemOption(item) {
   const dimensions = weightAndSizeCodes.map(code => byCode.get(code));
   const display = attribute => attribute?.displayValue ?? attribute?.normalizedValue ?? '';
   const hasSize = dimensions.every(attribute => attribute?.normalizedValue != null && attribute.normalizedValue !== '');
-  const temperature = display(byCode.get('classification_temperature'));
-  const density = display(byCode.get('density'));
+  const temperature = attributeText(byCode.get('classification_temperature'), '°C');
+  const density = attributeText(byCode.get('density'), 'kg/m³');
   const size = hasSize ? `${dimensions.map(row => row.normalizedValue).join(' × ')} ${dimensions[0].unit || dimensions[2].unit || 'mm'}` : '';
   const other = attributes.filter(attribute => !['classification_temperature', 'density', ...(hasSize ? weightAndSizeCodes : [])].includes(attribute.code))
     .map(display).filter(Boolean);
@@ -47,17 +56,28 @@ export function ItemStockAvailability({ item }) {
   </div>;
 }
 
+function SpecificationLine({ temperature, density, size, other = [], className = '' }) {
+  if (!temperature && !density && !size && other.length === 0) return null;
+  return (
+    <div className={`flex flex-wrap items-baseline gap-x-2 text-sm text-secondary-text ${className}`}>
+      {temperature ? <span className="whitespace-nowrap text-blue-500 dark:text-blue-400">{temperature}</span> : null}
+      {density ? <span className="whitespace-nowrap">{density}</span> : null}
+      {size ? <span>{size}</span> : null}
+      {other.slice(0, 4).map((detail, index) => <span key={index}>{detail}</span>)}
+    </div>
+  );
+}
+
+export function ItemSpecifications({ item, className }) {
+  if (!item) return null;
+  const { temperature, density, size } = itemOption(item);
+  return <SpecificationLine temperature={temperature} density={density} size={size} className={className} />;
+}
+
 const renderItem = ({ label, item, temperature, density, size, other, meta, packing }) => (
   <div>
     <div>{label}</div>
-    {(temperature || density || size || other.length > 0) && (
-      <div className="flex flex-wrap gap-x-2 text-sm text-secondary-text">
-        {temperature && <span className="text-blue-400">{temperature}</span>}
-        {density && <span>{density}</span>}
-        {size && <span>{size}</span>}
-        {other.slice(0, 4).map((detail, index) => <span key={index}>{detail}</span>)}
-      </div>
-    )}
+    <SpecificationLine temperature={temperature} density={density} size={size} other={other} />
     {Array.isArray(item.packingStock) ? <ItemStockAvailability item={item} /> : <>
       {packing && <div className="text-sm text-secondary-text">Available packing: {packing}</div>}
       {meta && <div className="text-xs text-secondary-text">{meta}</div>}
@@ -76,6 +96,7 @@ export default function ItemSelectInput({
   filters = {}, items, searchItems, value, selectedItem, onItemChange, onChange,
   excludedItemIds = EMPTY_ITEMS,
   placeholder = 'Search name, SKU or specification',
+  showSelectedSpecifications = true,
   ...props
 }) {
   const local = Array.isArray(items);
@@ -125,9 +146,15 @@ export default function ItemSelectInput({
     return [...optionsById.values()];
   }, [matches, selectedId, selectedItem, selection, local, excludedItemIds]);
 
+  const selected = options.find(option => option.value === selectedId);
+  const selectedDetails = showSelectedSpecifications && selected
+    && (selected.temperature || selected.density || selected.size)
+    ? <SpecificationLine temperature={selected.temperature} density={selected.density} size={selected.size} /> : null;
+
   return <AdaptiveSelectInput
     {...props} force explicitSelection value={value} placeholder={placeholder}
     options={options} renderOption={renderItem} remoteSearch={!local} searching={searching}
+    description={selectedDetails || props.description}
     emptyMessage={(!local && requestKey === result.key && result.error) || 'No matching items'}
     onSearch={local ? undefined : text => setQuery(text.trim().slice(0, 150))}
     onChange={event => {

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
@@ -13,37 +14,43 @@ import { axiosInstance } from '@/lib/axiosInstance';
 export default function CreateProductionOrderPage() {
   const router = useRouter();
   const { list: warehouses } = useWarehouses();
-  const [recipes, setRecipes] = useState([]);
+  const [bomResult, setBomResult] = useState(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     outputItemId: '',
-    recipeId: '',
     plannedQuantity: '',
     sourceWarehouseId: '',
     outputWarehouseId: '',
     notes: '',
   });
 
+  const { outputItemId } = form;
   useEffect(() => {
-    axiosInstance.get('/api/manufacturing/recipes', { params: { status: 'ACTIVE' } }).then(recipeResponse => {
-      setRecipes(recipeResponse.data || []);
+    if (!outputItemId) return;
+    const controller = new AbortController();
+    axiosInstance.get('/api/manufacturing/boms', {
+      params: { status: 'ACTIVE', outputFamilyCode: 'BOARD', outputItemId },
+      signal: controller.signal,
+    }).then(response => {
+      if (controller.signal.aborted) return;
+      const bom = (response.data || []).find(row => String(row.outputItemId?._id ?? row.outputItemId) === outputItemId);
+      setBomResult({ outputItemId, bom });
     }).catch(error => {
-      Toast.error(error?.response?.data?.message || 'Unable to load manufacturing setup');
+      if (controller.signal.aborted) return;
+      setBomResult({ outputItemId, error: error?.response?.data?.message || 'Unable to load the BOM' });
     });
-  }, []);
+    return () => controller.abort();
+  }, [outputItemId]);
 
-  const availableRecipes = useMemo(
-    () => recipes.filter(recipe =>
-      String(recipe.outputItemId?._id || recipe.outputItemId) === form.outputItemId
-    ),
-    [recipes, form.outputItemId],
-  );
+  const selectedBom = bomResult?.outputItemId === outputItemId ? bomResult : null;
+  const activeBom = selectedBom?.bom;
   const set = (field, value) => setForm(current => ({ ...current, [field]: value }));
   const submit = async event => {
     event.preventDefault();
+    if (saving || !activeBom) return;
     setSaving(true);
     try {
-      const response = await axiosInstance.post('/api/manufacturing/orders', form);
+      const response = await axiosInstance.post('/api/manufacturing/orders', { ...form, recipeId: activeBom._id });
       Toast.success(response?.api?.message || 'Production Order created');
       router.push(`/manufacturing/orders/${response.data._id}`);
     } catch (error) {
@@ -60,35 +67,23 @@ export default function CreateProductionOrderPage() {
   return (
     <form onSubmit={submit} className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold">Create Production Order</h1>
+        <h1 className="text-xl font-semibold">New Board Order</h1>
         <p className="mt-1 text-sm text-secondary-text">
-          Requirements are frozen from the selected active recipe.
+          The selected Board item’s active BOM sets the material and packing requirements for this order.
         </p>
       </div>
       <div className="grid grid-cols-1 gap-x-5 rounded-xl border border-white-100 p-5 md:grid-cols-2">
         <ItemSelectInput
-          label="Output Item"
+          label="Board item"
           name="outputItemId"
-          placeholder="Search manufacturable items"
+          placeholder="Search Board items"
           value={form.outputItemId}
-          onChange={event => setForm(current => ({
-            ...current,
-            outputItemId: event.target.value,
-            recipeId: '',
-          }))}
-          filters={{ manufacturable: true }}
-          required
-        />
-        <AdaptiveSelectInput
-          label="Active Recipe"
-          name="recipeId"
-          placeholder="Select recipe"
-          value={form.recipeId}
-          onChange={event => set('recipeId', event.target.value)}
-          options={availableRecipes.map(recipe => ({
-            value: recipe._id,
-            label: `${recipe.code} · Rev ${recipe.revision}`,
-          }))}
+          onChange={event => {
+            if (event.target.value === outputItemId) return;
+            setBomResult(null);
+            set('outputItemId', event.target.value);
+          }}
+          filters={{ manufacturable: true, familyCode: 'BOARD' }}
           required
         />
         <CustomInput
@@ -126,7 +121,17 @@ export default function CreateProductionOrderPage() {
           onChange={event => set('notes', event.target.value)}
         />
       </div>
-      <SubmitButton loading={saving} label="Create Draft Order" />
+      {outputItemId && (
+        <p role="status" className="text-sm text-secondary-text">
+          {!selectedBom && 'Checking for an active BOM…'}
+          {selectedBom?.error}
+          {activeBom && `Using BOM revision ${activeBom.revision}`}
+          {selectedBom && !selectedBom.error && !activeBom && (
+            <>This Board item needs an active BOM. <Link className="text-action hover:underline" href="/manufacturing/boms">Open BOMs</Link></>
+          )}
+        </p>
+      )}
+      <SubmitButton loading={saving} disabled={!activeBom} label="Create Draft Order" />
     </form>
   );
 }

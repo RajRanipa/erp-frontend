@@ -29,6 +29,8 @@ const CustomInput = ({
   max,
   maxLength,
   step,
+  inputMode,
+  inlineError = false,
   onInpute,
 }) => {
   const [touched, setTouched] = useState(false);
@@ -106,7 +108,10 @@ const CustomInput = ({
           tabIndex={readOnly || disabled ? -1 : undefined}
           onFocus={readOnly ? (e) => e.target.blur() : undefined}
           autoFocus={autoFocus}
-          {...(type === 'number' ? { min, max, step, inputMode: 'decimal' } : {})}
+          min={min}
+          max={max}
+          step={step}
+          inputMode={inputMode ?? (type === 'number' ? 'decimal' : undefined)}
           onInput={(e) => onInpute?.(e)}
         />
 
@@ -139,7 +144,7 @@ const CustomInput = ({
         )}
       </div>
       {/* {console.log(readOnly)} */}
-      {displayErr && <p id={errorId} className="mt-1 text-sm text-error absolute">{displayErr}</p>}
+      {displayErr && <p id={errorId} className={cn('mt-1 text-sm text-error', !inlineError && 'absolute')}>{displayErr}</p>}
       {readOnly && info && <p id={errorId} className="mt-1 text-sm text-white-500 absolute">{info}</p>}
     </div>
   );

@@ -6,14 +6,15 @@ import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import BaseDatePicker from '@/Components/inputs/BaseDatePicker';
 import Table from '@/Components/layout/Table';
 import useAuthz from '@/hooks/useAuthz';
-import { cn } from '@/utils/cn';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import CampaignOperations from '../../components/CampaignOperations';
 import CampaignStatusBadge from '../../components/CampaignStatusBadge';
 import { formatDate, formatDateTime, formatDateTimeParts, formatWeight, specificationText, todayInIndia } from '../../lib/formatters';
 import {
   getAllCampaignProductionRecords,
+  getCampaign,
   getCampaignProductionReport,
 } from '../../lib/manufacturingApi';
 import Loading from '@/Components/Loading';
@@ -27,6 +28,12 @@ const QUALITY_OPTIONS = [
   { value: 'ALL', label: 'All quality statuses' },
   { value: 'OK', label: 'Accepted only' },
   { value: 'REJECTED', label: 'Rejected only' },
+];
+
+const CAMPAIGN_VIEWS = [
+  { key: 'production-plan', label: 'Production plan' },
+  { key: 'run-summary', label: 'Run summary' },
+  { key: 'shift-report', label: 'Shift report' },
 ];
 
 function SummaryCard({ label, value, detail, accent = '', loading = false }) {
@@ -142,6 +149,12 @@ export default function CampaignReportPage() {
   const { id } = useParams();
   const { can } = useAuthz();
   const canViewSerials = can('inventory:read');
+  const canViewOperations = can(['campaigns:read', 'production:read']);
+  const [activeView, setActiveView] = useState('production-plan');
+  const view = canViewOperations ? activeView : 'shift-report';
+  const showShiftReport = view === 'shift-report';
+  const [campaignHeader, setCampaignHeader] = useState(null);
+  const [campaignError, setCampaignError] = useState('');
   const productionColumns = useMemo(() => canViewSerials ? PRODUCTION_COLUMNS.map(column =>
     column.key === 'serial_no' ? {
       ...column,
@@ -167,6 +180,18 @@ export default function CampaignReportPage() {
   useEffect(() => {
     if (!id) return undefined;
     const controller = new AbortController();
+    setCampaignError('');
+    getCampaign(id, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setCampaignHeader(data); })
+      .catch(err => {
+        if (!controller.signal.aborted) setCampaignError(err?.response?.data?.message || 'Unable to load this Campaign.');
+      });
+    return () => controller.abort();
+  }, [id]);
+
+  useEffect(() => {
+    if (!id || !showShiftReport) return undefined;
+    const controller = new AbortController();
     let active = true;
     setLoading(true);
     setError('');
@@ -180,7 +205,7 @@ export default function CampaignReportPage() {
       active = false;
       controller.abort();
     };
-  }, [id, filters]);
+  }, [id, filters, showShiftReport]);
 
   useEffect(() => () => individualRequestRef.current?.abort(), []);
 
@@ -205,7 +230,7 @@ export default function CampaignReportPage() {
     }));
   };
 
-  const campaign = report?.campaign;
+  const campaign = [campaignHeader, report?.campaign].find(row => String(row?._id || '') === id);
   const summary = report?.summary || {};
   const individualRecords = individualReport?.records || [];
   const individualPagination = individualReport?.pagination || {
@@ -246,15 +271,21 @@ export default function CampaignReportPage() {
   return (
     <div className="mx-auto max-w-[1800px] space-y-5 pb-10 flex flex-col gap-3">
       <header className="overflow-hidden rounded-xl border border-color-100 bg-secondary relative">
-      {loading && <Loading variant="skeleton" className="h-[155px] bg-secondary" />}
-       {!loading && <div className="flex flex-col gap-5 border-b border-white-100 p-6 lg:flex-row lg:items-start lg:justify-between">
+      {!campaign && !campaignError && <Loading variant="skeleton" className="h-[120px] bg-secondary" />}
+       {(campaign || campaignError) && <div className="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-action">Campaign production intelligence</p>
               {campaign ? <CampaignStatusBadge status={campaign.status} /> : null}
             </div>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight">{campaign?.name || (loading ? 'Loading campaign…' : 'Campaign')}</h1>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-white-500">{campaign?.remarks || 'Manufacturing output, quality and traceability for this campaign.'}</p>
+            <h1 className="mt-2 text-2xl font-semibold tracking-tight">{campaign?.name || 'Campaign'}</h1>
+            {campaign?.remarks ? <p className="mt-1 max-w-3xl text-sm leading-6 text-white-500">{campaign.remarks}</p> : null}
+            {campaignError && !campaign ? <p role="alert" className="mt-1 text-sm text-error">{campaignError}</p> : null}
+            {campaign ? (
+              <p className="mt-2 text-sm text-secondary-text">
+                {campaign.status === 'PLANNED' ? 'Planned start' : 'Started'} {formatDate(campaign.startDate)}
+                {campaign.endDate ? ` · ${campaign.status === 'COMPLETED' ? 'Completed' : 'Planned end'} ${formatDate(campaign.endDate)}` : ''}
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
             <Link className="btn-border" href="/manufacturing/campaigns">All campaigns</Link>
@@ -263,27 +294,31 @@ export default function CampaignReportPage() {
         </div>}
       </header>
 
-      <section className="rounded-xl">
-        <dl className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {[
-            [{ key: 'Start date', class: 'from-amber-500/20 to-amber-500/5' }, formatDate(campaign?.startDate)],
-            [{ key: 'End date', class: 'from-yellow-500/20 to-yellow-500/5' }, formatDate(campaign?.endDate)],
-            [{ key: 'Total rolls', class: 'dark:from-indigo-500/20 dark:to-indigo-500/5 from-indigo-700/30 to-indigo-700/5' }, Number(campaign?.totalBlanketRollsProduced || 0).toLocaleString('en-IN')],
-            [{ key: 'Good fibre', class: 'dark:from-emerald-500/20 dark:to-emerald-500/5 from-emerald-600/30 to-emerald-600/5' }, formatWeight(campaign?.totalGoodFiberProduced)],
-            [{ key: 'Rejected fibre', class: 'dark:from-red-500/20 dark:to-red-500/5 from-red-600/30 to-red-600/5' }, formatWeight(campaign?.totalRejectedFiber)],
-          ].map(([label, value]) => (
-            <div key={label.key} className='rounded-xl overflow-hidden'>
-              {loading && <Loading variant="skeleton" className="h-[80px] bg-secondary" />}
-              {!loading && <div  className={cn(label.class, 'p-4  border-0 bg-gradient-to-br')}>
-                  <dt className="text-xs uppercase tracking-wider text-white-500">{label.key}</dt>
-                  <dd className="mt-2 font-semibold">{value}</dd>
-              </div>}
-            </div>
+      {canViewOperations ? (
+        <nav aria-label="Campaign views" className="flex flex-wrap gap-1 rounded-xl border border-white-100 bg-white-50 p-1">
+          {CAMPAIGN_VIEWS.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={view === key}
+              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${view === key
+                ? 'bg-primary text-white' : 'text-secondary-text hover:bg-white-100 hover:text-primary-text'}`}
+              onClick={() => setActiveView(key)}
+            >
+              {label}
+            </button>
           ))}
-        </dl>
-      </section>
+        </nav>
+      ) : null}
 
-      <section className="rounded-xl border border-color-100 bg-most-secondary/50 overflow-clip ">
+      {id && canViewOperations ? (
+        <div hidden={showShiftReport}>
+          <CampaignOperations key={id} campaignId={id} canEdit={can('campaigns:update')} view={view} />
+        </div>
+      ) : null}
+
+      <div hidden={!showShiftReport} className="space-y-5">
+      <section id="shift-report" className="rounded-xl border border-color-100 bg-most-secondary/50 overflow-clip ">
         {loading && <Loading variant="skeleton" className="h-[234px] bg-secondary" />}
         {!loading &&<div className='p-5'>
           <div className="mb-4">
@@ -425,6 +460,7 @@ export default function CampaignReportPage() {
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 }

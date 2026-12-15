@@ -1,11 +1,102 @@
 import { axiosInstance } from '@/lib/axiosInstance';
 
+const mixingBatchesPath = '/api/manufacturing/mixing-batches';
+
+export async function getMixingBatches(params, signal) {
+  const response = await axiosInstance.get(mixingBatchesPath, { params, signal, skipGlobalLoading: true });
+  return response.data;
+}
+
+export async function getDailyMixingReport(date, signal) {
+  const response = await axiosInstance.get(`${mixingBatchesPath}/report`, {
+    params: { date }, signal, skipGlobalLoading: true,
+  });
+  return response.data;
+}
+
+export async function getPendingMixingBatches(params, signal) {
+  const response = await axiosInstance.get(`${mixingBatchesPath}/pending`, {
+    params, signal, skipGlobalLoading: true,
+  });
+  return response.data;
+}
+
+export async function searchMixingItems(search, signal) {
+  const response = await axiosInstance.get(`${mixingBatchesPath}/items`, {
+    params: { search },
+    signal,
+    skipGlobalLoading: true,
+  });
+  return {
+    data: (Array.isArray(response.data) ? response.data : []).map(item => ({
+      ...item,
+      baseUom: item.baseUom || item.uom,
+    })),
+  };
+}
+
+export async function recordMixingBatch(batch, requestKey) {
+  const response = await axiosInstance.post(mixingBatchesPath, batch, {
+    headers: { 'Idempotency-Key': requestKey },
+  });
+  return response.data;
+}
+
+export async function recordFurnaceFeed(feed, requestKey) {
+  const response = await axiosInstance.post(`${mixingBatchesPath}/feed`, feed, {
+    headers: { 'Idempotency-Key': requestKey },
+  });
+  return response.data;
+}
+
 export async function getCampaignOverview(signal) {
   const response = await axiosInstance.get('/api/campaigns/overview', {
     signal,
     skipGlobalLoading: true,
   });
   return Array.isArray(response.data) ? response.data : [];
+}
+
+export async function getCampaign(campaignId, signal) {
+  const response = await axiosInstance.get(`/api/campaigns/${campaignId}`, { signal, skipGlobalLoading: true });
+  return response.data;
+}
+
+export async function getCampaignOperations(campaignId, signal) {
+  const response = await axiosInstance.get(`/api/campaigns/${campaignId}/operations`, {
+    signal,
+    skipGlobalLoading: true,
+  });
+  return response.data;
+}
+
+export async function saveCampaignPlan(campaignId, plan) {
+  const response = await axiosInstance.put(`/api/campaigns/${campaignId}/operations/plan`, plan);
+  return response.data;
+}
+
+export async function searchCampaignTargetItems(campaignId, search, signal) {
+  const response = await axiosInstance.get(`/api/campaigns/${campaignId}/operations/items`, {
+    params: { kind: 'OUTPUT', search },
+    signal,
+    skipGlobalLoading: true,
+  });
+  const items = Array.isArray(response.data) ? response.data : [];
+  return {
+    data: items.map(item => ({
+      ...item,
+      baseUom: item.baseUom || item.uom,
+      grade: item.attributes?.some(attribute => attribute.code === 'classification_temperature') ? null : item.grade,
+    })),
+  };
+}
+
+export async function reviewCampaignEntry(campaignId, entryId, action, reason) {
+  const response = await axiosInstance.patch(
+    `/api/campaigns/${campaignId}/operations/entries/${entryId}/${action}`,
+    { reason },
+  );
+  return response.data;
 }
 
 export async function getCampaignProductionReport(campaignId, filters, signal) {

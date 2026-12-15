@@ -117,6 +117,7 @@ const SelectTypeInput = ({
   explicitSelection = false,
   emptyMessage,
   inlineDropdown = false,
+  description,
 }) => {
   // local UI only
   const [inputValue, setInputValue] = useState('');   // what user sees
@@ -175,6 +176,8 @@ const SelectTypeInput = ({
 
   const displayErr = (typeof err === 'string' && err.length) ? err : internalErr;
   const errorId = displayErr ? `${id || name}-error` : undefined;
+  const descriptionId = description && !(explicitSelection && showOptions && editing.current)
+    ? `${listId}-description` : undefined;
 
   useEffect(() => {
     if (explicitSelection) inputRef.current?.setCustomValidity(required && !value ? `Select ${label || 'an option'}` : '');
@@ -589,7 +592,7 @@ const SelectTypeInput = ({
             autoComplete="off"
             disabled={loading || disabled}
             aria-invalid={!!displayErr}
-            aria-describedby={errorId}
+            aria-describedby={[errorId, descriptionId].filter(Boolean).join(' ') || undefined}
             aria-label={!label ? placeholder : undefined}
             role={explicitSelection ? 'combobox' : undefined}
             aria-autocomplete={explicitSelection ? 'list' : undefined}
@@ -631,6 +634,8 @@ const SelectTypeInput = ({
             )
           )}
         </div>)}
+
+        {descriptionId ? <div id={descriptionId} className="mt-1">{description}</div> : null}
 
         {showOptions && hasDropdownContent && (
           <div className={cn('z-90 rounded-lg w-full', inlineDropdown ? 'relative' : 'absolute')} ref={dropdownRef}>
@@ -694,7 +699,7 @@ const SelectTypeInput = ({
         )}
 
         {displayErr && (
-          <p id={errorId} className="mt-1 text-sm text-error absolute">
+          <p id={errorId} className={cn('mt-1 text-sm text-error', !description && !inlineDropdown && 'absolute')}>
             {displayErr}
           </p>
         )}

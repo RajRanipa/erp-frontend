@@ -167,6 +167,11 @@ export default function ProductionOrderDetailPage({ params }) {
           <p className="mt-1 text-sm text-secondary-text">
             {order.outputItemId?.sku} · {formatDisplayName(order.outputItemId?.name)} · {order.status}
           </p>
+          {(order.recipeRevision ?? order.recipeId?.revision) != null ? (
+            <p className="mt-1 text-sm text-secondary-text">
+              BOM revision {order.recipeRevision ?? order.recipeId?.revision}
+            </p>
+          ) : null}
         </div>
         {canUpdate && order.status === 'DRAFT' && (
           <SubmitButton
@@ -191,7 +196,7 @@ export default function ProductionOrderDetailPage({ params }) {
         ))}
       </div>
       <section className="space-y-3">
-        <h2 className="font-semibold">Frozen material requirements</h2>
+        <h2 className="font-semibold">BOM quantities for this order</h2>
         <Table
           columns={[
             {

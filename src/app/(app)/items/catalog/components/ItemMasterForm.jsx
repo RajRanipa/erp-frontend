@@ -15,6 +15,7 @@ import {
 } from '../itemMasterApi';
 
 const editableStatuses = new Set(['draft', 'returned']);
+const dimensionCodes = new Set(['length', 'width', 'thickness']);
 
 const inputValue = attribute =>
   attribute?.valueNumber
@@ -23,6 +24,8 @@ const inputValue = attribute =>
   ?? attribute?.valueRef
   ?? attribute?.valueString
   ?? '';
+
+const isWholeDimension = value => Number.isSafeInteger(Number(value)) && Number(value) >= 1;
 
 export default function ItemMasterForm({
   itemId = null,
@@ -50,6 +53,10 @@ export default function ItemMasterForm({
     () => (setup?.families || []).filter(family => family.status === 'active'),
     [setup],
   );
+  const savedDimensions = useMemo(() => new Map(
+    (item?.attributes ?? []).filter(attribute => dimensionCodes.has(attribute.code))
+      .map(attribute => [attribute.code, inputValue(attribute)]),
+  ), [item]);
 
   const loadFamily = useCallback(async (familyId, existingItem = null) => {
     if (!familyId) {
@@ -343,16 +350,29 @@ export default function ItemMasterForm({
                   />
                 );
               }
+              const sizeField = attribute.dataType === 'number' && dimensionCodes.has(attribute.code);
+              const savedDimension = Number(savedDimensions.get(attribute.code));
+              const unchangedFraction = sizeField
+                && String(item?.familyId?._id || item?.familyId || '') === String(form.familyId)
+                && savedDimension > 0 && !Number.isInteger(savedDimension)
+                && Number(common.value) === savedDimension;
+              const wholeSize = sizeField && !unchangedFraction;
+              const badSize = wholeSize && common.value !== '' && !isWholeDimension(common.value);
               return (
                 <CustomInput
                   key={attribute.code}
                   {...common}
                   type={attribute.dataType === 'number' ? 'number' : attribute.dataType}
-                  min={attribute.validation?.min ?? undefined}
+                  min={wholeSize ? Math.max(1, Math.ceil(attribute.validation?.min ?? 1))
+                    : unchangedFraction ? Math.min(attribute.validation?.min ?? 1, savedDimension)
+                      : attribute.validation?.min ?? undefined}
                   max={attribute.validation?.max ?? undefined}
                   step={attribute.dataType === 'number'
-                    ? (schema.structuredSku && ['density', 'length', 'width', 'thickness'].includes(attribute.code) ? '1' : 'any')
+                    ? (wholeSize || (schema.structuredSku && attribute.code === 'density') ? '1' : 'any')
                     : undefined}
+                  inputMode={wholeSize ? 'numeric' : undefined}
+                  err={badSize ? 'Enter a whole millimetre value of 1 or more.' : undefined}
+                  inlineError={sizeField}
                   onChange={event => setAttribute(attribute.code, event.target.value)}
                 />
               );

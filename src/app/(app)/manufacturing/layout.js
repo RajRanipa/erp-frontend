@@ -11,11 +11,12 @@ export default function ManufacturingLayout({ children }) {
   return (
     <>
       <DisplayBar title="Manufacturing" href="/manufacturing">
-        <nav className="flex items-center gap-5" aria-label="Manufacturing sections">
+        <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap" aria-label="Manufacturing sections">
           {can('campaigns:read') ? <NavLink href="/manufacturing/campaigns" matchPrefix>Campaigns</NavLink> : null}
-          {can('production:read') ? <NavLink href="/manufacturing/orders" matchPrefix>Production Orders</NavLink> : null}
-          {can('production:read') ? <NavLink href="/manufacturing/recipes" matchPrefix>Recipes</NavLink> : null}
+          {can('production:read') ? <NavLink href="/manufacturing/mixing-batches" matchPrefix>Mixing Batches</NavLink> : null}
           {can('production:create') ? <NavLink href="/manufacturing/chopping" matchPrefix>Chopping</NavLink> : null}
+          {can('production:read') ? <NavLink href="/manufacturing/orders" matchPrefix>Production Orders</NavLink> : null}
+          {can('production:read') ? <NavLink href="/manufacturing/boms" matchPrefix>BOMs</NavLink> : null}
         </nav>
         <div>
           {can('campaigns:create') ? (
