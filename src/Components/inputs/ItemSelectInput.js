@@ -9,41 +9,49 @@ import AdaptiveSelectInput from './AdaptiveSelectInput';
 const EMPTY_ITEMS = [];
 const idOf = item => String(item?._id ?? item?.value ?? '');
 const CAPABILITIES = ['inventory', 'purchasable', 'manufacturable', 'consumable', 'sellable'];
+const GRADE_CODES = ['classification_temperature', 'chemical_grade', 'grade', 'chopping_grade'];
+const DIMENSION_CODES = ['length', 'width', 'thickness'];
+const SPECIFICATION_CODES = new Set([...GRADE_CODES, ...DIMENSION_CODES, 'density', 'particle_size']);
+const displayAttribute = attribute => attribute?.displayValue || attribute?.normalizedValue || attribute?.valueString || (attribute?.valueNumber ?? '');
+const itemUnit = item => item.baseUom || item.UOM || item.uom;
 
-function attributeText(attribute, unit) {
-  if (!attribute) return '';
-  const value = attribute.displayValue || attribute.normalizedValue || '';
-  const raw = String(attribute.normalizedValue ?? '');
-  if (!value) return '';
-  return unit && (String(value) === raw || Number.isFinite(Number(value)))
-    ? `${value} ${unit}` : value;
+function attributeText(attribute, fallbackUnit) {
+  const value = String(displayAttribute(attribute)).trim();
+  const unit = fallbackUnit || attribute?.unit;
+  return value && unit && !value.toLowerCase().endsWith(unit.toLowerCase()) ? `${value} ${unit}` : value;
 }
 
-function itemOption(item) {
+export function itemPickerOption(item) {
   const attributes = Array.isArray(item.attributes) ? item.attributes : [];
   const byCode = new Map(attributes.map(attribute => [attribute.code, attribute]));
-  const weightAndSizeCodes = ['length', 'width', 'thickness'];
-  const dimensions = weightAndSizeCodes.map(code => byCode.get(code));
-  const display = attribute => attribute?.displayValue ?? attribute?.normalizedValue ?? '';
-  const hasSize = dimensions.every(attribute => attribute?.normalizedValue != null && attribute.normalizedValue !== '');
-  const temperature = attributeText(byCode.get('classification_temperature'), '°C');
-  const density = attributeText(byCode.get('density'), 'kg/m³');
-  const size = hasSize ? `${dimensions.map(row => row.normalizedValue).join(' × ')} ${dimensions[0].unit || dimensions[2].unit || 'mm'}` : '';
-  const other = attributes.filter(attribute => !['classification_temperature', 'density', ...(hasSize ? weightAndSizeCodes : [])].includes(attribute.code))
-    .map(display).filter(Boolean);
-  const family = item.familyId?.name || item.itemClassId?.name || item.categoryKey;
+  const grades = GRADE_CODES.map(code => attributeText(byCode.get(code), code === 'classification_temperature' ? '°C' : undefined)).filter(Boolean);
+  if (!grades.length && item.grade) grades.push(String(item.grade));
+  const dimensions = DIMENSION_CODES.map(code => byCode.get(code)).filter(attribute => displayAttribute(attribute) !== '');
+  const dimensionUnits = new Set(dimensions.map(attribute => attribute.unit || 'mm'));
+  const unscaledDimensions = dimensions.map(attribute => attribute.normalizedValue || attribute.valueNumber);
+  const size = dimensions.length > 1 && dimensionUnits.size === 1 && unscaledDimensions.every(Boolean)
+    ? `${unscaledDimensions.join(' × ')} ${[...dimensionUnits][0]}`
+    : dimensions.map(attribute => attributeText(attribute, attribute.unit || 'mm')).join(' × ');
+  const specifications = [...new Set([
+    ...grades,
+    attributeText(byCode.get('particle_size')),
+    size,
+    attributeText(byCode.get('density'), 'kg/m³'),
+    ...attributes.filter(attribute => !SPECIFICATION_CODES.has(attribute.code)).map(attribute => attributeText(attribute)).slice(0, 4),
+  ].filter(Boolean))];
+  const family = item.familyId?.name || item.familyName || item.itemClassId?.name || item.categoryKey;
   const label = formatDisplayName(item.name) || item.label || item.sku || 'Unnamed item';
-  const meta = [item.sku, family, item.grade, item.baseUom || item.UOM].filter(Boolean).join(' · ');
+  const meta = [item.sku, family, itemUnit(item)].filter(Boolean).join(' · ');
   const packing = Array.isArray(item.packingLabels) ? item.packingLabels.join(' · ') || 'No available stock' : '';
   return {
-    value: idOf(item), label, item, temperature, density, size, other, meta, packing,
-    searchText: [label, item.sku, item.familyId?.code, item.itemClassId?.code, meta, ...attributes.map(display), size].filter(Boolean).join(' '),
+    value: idOf(item), label, item, specifications, meta, packing,
+    searchText: [label, item.familyId?.code, item.itemClassId?.code, meta, ...specifications, ...attributes.map(displayAttribute)].filter(Boolean).join(' '),
   };
 }
 
 export function ItemStockAvailability({ item }) {
   const stock = item.packingStock;
-  const unit = item.baseUom || 'unit';
+  const unit = itemUnit(item) || 'unit';
   function quantity(value) {
     const uom = Number(value) === 1 ? unit : ({ roll: 'rolls', unit: 'units', box: 'boxes' })[unit] || unit;
     return `${formatInventoryQuantity(value)} ${uom} available`;
@@ -56,34 +64,33 @@ export function ItemStockAvailability({ item }) {
   </div>;
 }
 
-function SpecificationLine({ temperature, density, size, other = [], className = '' }) {
-  if (!temperature && !density && !size && other.length === 0) return null;
+function SpecificationLine({ specifications, className = '' }) {
+  if (!specifications.length) return null;
   return (
-    <div className={`flex flex-wrap items-baseline gap-x-2 text-sm text-secondary-text ${className}`}>
-      {temperature ? <span className="whitespace-nowrap text-blue-500 dark:text-blue-400">{temperature}</span> : null}
-      {density ? <span className="whitespace-nowrap">{density}</span> : null}
-      {size ? <span>{size}</span> : null}
-      {other.slice(0, 4).map((detail, index) => <span key={index}>{detail}</span>)}
-    </div>
+    <div className={`break-words text-sm text-secondary-text ${className}`}>{specifications.join(' · ')}</div>
   );
 }
 
 export function ItemSpecifications({ item, className }) {
   if (!item) return null;
-  const { temperature, density, size } = itemOption(item);
-  return <SpecificationLine temperature={temperature} density={density} size={size} className={className} />;
+  return <SpecificationLine specifications={itemPickerOption(item).specifications} className={className} />;
 }
 
-const renderItem = ({ label, item, temperature, density, size, other, meta, packing }) => (
-  <div>
-    <div>{label}</div>
-    <SpecificationLine temperature={temperature} density={density} size={size} other={other} />
-    {Array.isArray(item.packingStock) ? <ItemStockAvailability item={item} /> : <>
-      {packing && <div className="text-sm text-secondary-text">Available packing: {packing}</div>}
-      {meta && <div className="text-xs text-secondary-text">{meta}</div>}
-    </>}
-  </div>
-);
+export function ItemPickerOption({ option, label = option.label, children }) {
+  const { item, specifications, meta, packing } = option;
+  return (
+    <div>
+      <div>{label}</div>
+      <SpecificationLine specifications={specifications} />
+      {meta && <div className="break-words text-xs text-secondary-text">{meta}</div>}
+      {Array.isArray(item.packingStock) ? <ItemStockAvailability item={item} />
+        : packing && <div className="text-sm text-secondary-text">Available packing: {packing}</div>}
+      {children}
+    </div>
+  );
+}
+
+const renderItem = option => <ItemPickerOption option={option} />;
 
 /**
  * Remote Item Master search is the default. Narrow it with a capability,
@@ -138,19 +145,18 @@ export default function ItemSelectInput({
   const matches = local ? items : result.key === requestKey ? result.items : EMPTY_ITEMS;
   const options = useMemo(() => {
     const excluded = new Set(excludedItemIds.map(String));
-    const optionsById = new Map(matches.filter(item => idOf(item) && !excluded.has(idOf(item))).map(item => [idOf(item), itemOption(item)]));
+    const optionsById = new Map(matches.filter(item => idOf(item) && !excluded.has(idOf(item))).map(item => [idOf(item), itemPickerOption(item)]));
     const stored = [selectedItem, selection].find(item => item && selectedId && idOf(item) === selectedId);
     if (stored && !optionsById.has(selectedId)) {
-      optionsById.set(selectedId, { ...itemOption(stored), selectedOnly: !local });
+      optionsById.set(selectedId, { ...itemPickerOption(stored), selectedOnly: !local });
     }
     return [...optionsById.values()];
   }, [matches, selectedId, selectedItem, selection, local, excludedItemIds]);
 
   const selected = options.find(option => option.value === selectedId);
   const searchError = !local && requestKey === result.key && result.error;
-  const selectedDetails = showSelectedSpecifications && selected
-    && (selected.temperature || selected.density || selected.size)
-    ? <SpecificationLine temperature={selected.temperature} density={selected.density} size={selected.size} /> : null;
+  const selectedDetails = showSelectedSpecifications && selected?.specifications.length
+    ? <SpecificationLine specifications={selected.specifications} /> : null;
 
   return <AdaptiveSelectInput
     {...props} force explicitSelection value={value} placeholder={placeholder}

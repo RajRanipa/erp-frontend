@@ -1,11 +1,9 @@
 'use client';
 
-import { formatDisplayName } from '@/utils/displayName.mjs';
-
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
-import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
+import ItemSelectInput, { ItemPickerOption, itemPickerOption } from '@/Components/inputs/ItemSelectInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
 import { useWarehouses } from '@/hooks/useWarehouses';
@@ -14,6 +12,12 @@ import { axiosInstance } from '@/lib/axiosInstance';
 const emptyInput = () => ({ sourceKey: '', quantity: '' });
 const requestKey = () =>
   `chopping:${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`}`;
+
+const renderStockSource = option => (
+  <ItemPickerOption option={option} label={option.itemName}>
+    <div className="text-xs text-secondary-text">{option.stockDetails}</div>
+  </ItemPickerOption>
+);
 
 export default function ChoppingBatchPage() {
   const { list: warehouses } = useWarehouses();
@@ -38,11 +42,13 @@ export default function ChoppingBatchPage() {
         axiosInstance.get('/api/item-master/setup'),
       ]);
       const familyById = new Map(
-        (setupResponse.data?.families || []).map(family => [String(family._id), family.code]),
+        (setupResponse.data?.families || []).map(family => [String(family._id), family]),
       );
+      const stockFamily = row => row.itemId?.familyId?.code ? row.itemId.familyId
+        : familyById.get(String(row.itemId?.familyId?._id || row.itemId?.familyId));
       const stockSources = (stockResponse.data || [])
         .filter(row => {
-          const family = familyById.get(String(row.itemId?.familyId));
+          const family = stockFamily(row)?.code;
           const regularInput = ['ET', 'CHOPPED_FIBRE'].includes(family)
             && row.qualityStatus === 'AVAILABLE'
             && ['AVAILABLE', 'PACKED'].includes(row.processStatus);
@@ -51,19 +57,28 @@ export default function ChoppingBatchPage() {
             && row.processStatus === 'REJECTED';
           return regularInput || rejectedBlanket;
         })
-        .map(row => ({
-          key: `lot:${row._id}`,
-          label:
-            `${row.itemId?.sku || ''} · ${formatDisplayName(row.itemId?.name)} · `
-            + `${row.available} ${row.baseUom} · ${row.lotId?.lotNo || ''}`,
-          itemId: row.itemId?._id,
-          warehouseId: row.warehouseId?._id,
-          bin: row.bin,
-          lotNo: row.lotId?.lotNo,
-          qualityStatus: row.qualityStatus,
-          processStatus: row.processStatus,
-          maxQuantity: row.available,
-        }));
+        .map(row => {
+          const option = itemPickerOption({ ...row.itemId, familyId: stockFamily(row), baseUom: row.baseUom });
+          const key = `lot:${row._id}`;
+          const lotNo = row.lotId?.lotNo;
+          const stockDetails = [lotNo, row.warehouseId?.name, `${row.available} ${row.baseUom}`].filter(Boolean).join(' · ');
+          return {
+            ...option,
+            key,
+            value: key,
+            label: [option.label, lotNo].filter(Boolean).join(' · '),
+            itemName: option.label,
+            stockDetails,
+            searchText: `${option.searchText} ${stockDetails}`,
+            itemId: row.itemId?._id,
+            warehouseId: row.warehouseId?._id,
+            bin: row.bin,
+            lotNo,
+            qualityStatus: row.qualityStatus,
+            processStatus: row.processStatus,
+            maxQuantity: row.available,
+          };
+        });
       setSources(stockSources);
     } catch (error) {
       Toast.error(error?.response?.data?.message || 'Unable to load chopping stock');
@@ -145,18 +160,20 @@ export default function ChoppingBatchPage() {
           return (
             <div key={index} className="grid grid-cols-1 gap-x-4 rounded-lg border border-white-100 p-3 md:grid-cols-2">
               <AdaptiveSelectInput
+                force explicitSelection
                 label={`Input ${index + 1}`}
                 name={`chopInput-${index}`}
                 placeholder="Select ET, rejected roll or Chopped Fibre"
                 value={row.sourceKey}
                 onChange={event => {
-                  const source = sourceByKey.get(event.target.value);
                   updateInput(index, {
                     sourceKey: event.target.value,
                     quantity: '',
                   });
                 }}
-                options={sources.map(source => ({ value: source.key, label: source.label }))}
+                options={sources}
+                renderOption={renderStockSource}
+                emptyMessage="No matching stock lots"
                 required
               />
               <CustomInput
