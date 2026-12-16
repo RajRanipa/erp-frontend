@@ -8,8 +8,8 @@ import useAuthz from '@/hooks/useAuthz';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
 import { ErrorBanner, Field, PageTitle, inputClass } from './ProcurementUI';
 import { money, procurementApi } from '../lib/procurementApi';
-import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
+import SupplierSelectInput from './SupplierSelectInput';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const findPurchasableItems = ({ search, limit }, signal) =>
@@ -36,12 +36,12 @@ const commercial = line => {
 export default function PurchaseOrderForm({ orderId = null }) {
   const router = useRouter();
   const { can } = useAuthz();
-  const [lookups, setLookups] = useState({ suppliers: [], warehouses: [], items: [] });
+  const [lookups, setLookups] = useState({ warehouses: [], items: [] });
   const [loadingLookups, setLoadingLookups] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState({
-    supplierId: '',
+    supplier: null,
     warehouseId: '',
     orderDate: today(),
     expectedDeliveryDate: '',
@@ -60,11 +60,11 @@ export default function PurchaseOrderForm({ orderId = null }) {
     const controller = new AbortController();
     (async () => {
       try {
-        const [suppliers, warehouses, existingOrder] = await Promise.all([
-          procurementApi.lookup('suppliers', { limit: 100 }, { signal: controller.signal }),
+        const [warehouses, existingOrder] = await Promise.all([
           procurementApi.lookup('warehouses', { limit: 100 }, { signal: controller.signal }),
           orderId ? procurementApi.getOrder(orderId, { signal: controller.signal }) : null,
         ]);
+        if (controller.signal.aborted) return;
         const order = existingOrder?.data;
         const orderItems = (order?.lines || []).map(line => ({
           _id: String(line.itemId?._id || line.itemId),
@@ -75,12 +75,6 @@ export default function PurchaseOrderForm({ orderId = null }) {
           purchasePrice: line.unitPrice,
         }));
         const itemMap = new Map(orderItems.map(item => [String(item._id), item]));
-        const supplierMap = new Map(
-          [
-            ...(suppliers.data || []),
-            ...(order?.supplierId?._id ? [order.supplierId] : []),
-          ].map(row => [String(row._id), row]),
-        );
         const warehouseMap = new Map(
           [
             ...(warehouses.data || []),
@@ -88,13 +82,15 @@ export default function PurchaseOrderForm({ orderId = null }) {
           ].map(row => [String(row._id), row]),
         );
         setLookups({
-          suppliers: [...supplierMap.values()],
           warehouses: [...warehouseMap.values()],
           items: [...itemMap.values()],
         });
         if (order) {
+          const supplier = typeof order.supplierId === 'string'
+            ? { _id: order.supplierId, name: order.supplierSnapshot?.name }
+            : order.supplierId;
           setForm({
-            supplierId: String(order.supplierId?._id || order.supplierId),
+            supplier: supplier || null,
             warehouseId: String(order.warehouseId?._id || order.warehouseId),
             orderDate: order.orderDate?.slice(0, 10) || today(),
             expectedDeliveryDate: order.expectedDeliveryDate?.slice(0, 10) || '',
@@ -119,20 +115,15 @@ export default function PurchaseOrderForm({ orderId = null }) {
           });
         }
       } catch (requestError) {
-        if (requestError?.code !== 'ERR_CANCELED') {
+        if (!controller.signal.aborted && requestError?.code !== 'ERR_CANCELED') {
           setError(getApiErrorMessage(requestError, 'Unable to load purchase-order master data.'));
         }
       } finally {
-        setLoadingLookups(false);
+        if (!controller.signal.aborted) setLoadingLookups(false);
       }
     })();
     return () => controller.abort();
   }, [orderId]);
-
-  const selectedSupplier = useMemo(
-    () => lookups.suppliers.find(row => String(row._id) === String(form.supplierId)),
-    [form.supplierId, lookups.suppliers],
-  );
 
   const totals = useMemo(() => {
     const values = form.lines.map(commercial);
@@ -177,7 +168,7 @@ export default function PurchaseOrderForm({ orderId = null }) {
   };
 
   const validate = () => {
-    if (!form.supplierId) return 'Select a supplier.';
+    if (!form.supplier?._id) return 'Select a supplier.';
     if (!form.warehouseId) return 'Select a delivery warehouse.';
     if (!form.lines.length) return 'Add at least one item.';
     const invalidLine = form.lines.find(line => !line.itemId || Number(line.orderedQty) <= 0);
@@ -197,9 +188,11 @@ export default function PurchaseOrderForm({ orderId = null }) {
     setSaving(true);
     setError('');
     try {
+      const { supplier, lines, ...fields } = form;
       const payload = {
-        ...form,
-        lines: form.lines.map(({ key, ...line }) => line),
+        ...fields,
+        supplierId: String(supplier._id),
+        lines: lines.map(({ key, ...line }) => line),
       };
       const created = orderId
         ? await procurementApi.updateOrder(orderId, payload)
@@ -228,29 +221,16 @@ export default function PurchaseOrderForm({ orderId = null }) {
       <ErrorBanner message={error} />
 
       <section className="grid gap-4 rounded-xl border border-white-100 bg-gradient-to-br from-secondary/90 to-secondary/20 p-4 lg:grid-cols-4">
-        <Field label="Supplier" required>
-          <AdaptiveSelectInput
-            className={inputClass}
-            value={form.supplierId}
-            disabled={loadingLookups}
-            onChange={event => {
-              const supplier = lookups.suppliers.find(row => row._id === event.target.value);
-              setForm(current => ({
-                ...current,
-                supplierId: event.target.value,
-                currency: supplier?.currency || current.currency,
-                paymentTerms: supplier?.paymentTerms || current.paymentTerms,
-              }));
-            }}
-            name="supplierId"
-            placeholder="Select supplier"
-            options={lookups.suppliers.map(supplier => ({
-              value: supplier._id,
-              label: `${supplier.code} · ${supplier.legalName || supplier.name}`,
-            }))}
-            required
-          />
-        </Field>
+        <SupplierSelectInput
+          supplier={form.supplier}
+          disabled={loadingLookups}
+          onSupplierChange={supplier => setForm(current => ({
+            ...current,
+            supplier,
+            currency: supplier?.currency || current.currency,
+            paymentTerms: supplier?.paymentTerms || current.paymentTerms,
+          }))}
+        />
         <Field label="Delivery warehouse" required>
           <select
             className={inputClass}
@@ -518,9 +498,6 @@ export default function PurchaseOrderForm({ orderId = null }) {
           />
         )}
       </div>
-      {selectedSupplier && (
-        <p className="sr-only">Selected supplier: {selectedSupplier.legalName || selectedSupplier.name}</p>
-      )}
     </div>
     </div>
   );
