@@ -1,17 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import ItemSelectInput, { ItemPickerOption, itemPickerOption } from '@/Components/inputs/ItemSelectInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
+import StatusNotice from '@/Components/StatusNotice';
 import { useWarehouses } from '@/hooks/useWarehouses';
-import { axiosInstance } from '@/lib/axiosInstance';
+import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
+import { mixingWeight, operationRequestKey } from '../lib/mixing';
 
-const emptyInput = () => ({ sourceKey: '', quantity: '' });
-const requestKey = () =>
-  `chopping:${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`}`;
+const emptyInput = () => ({ key: operationRequestKey('stock-input'), sourceKey: '', quantity: '' });
 
 const renderStockSource = option => (
   <ItemPickerOption option={option} label={option.itemName}>
@@ -23,6 +23,12 @@ export default function ChoppingBatchPage() {
   const { list: warehouses } = useWarehouses();
   const [sources, setSources] = useState([]);
   const [inputs, setInputs] = useState([emptyInput()]);
+  const [serialInput, setSerialInput] = useState('');
+  const [rolls, setRolls] = useState([]);
+  const [lookingUpRoll, setLookingUpRoll] = useState(false);
+  const [scanError, setScanError] = useState('');
+  const requestPending = useRef(false);
+  const submission = useRef(null);
   const [form, setForm] = useState({
     batchNo: '',
     outputItemId: '',
@@ -39,10 +45,10 @@ export default function ChoppingBatchPage() {
         axiosInstance.get('/api/inventory/stock', {
           params: { positiveOnly: 'true', limit: 200 },
         }),
-        axiosInstance.get('/api/item-master/setup'),
+        axiosInstance.get('/api/item-master/setup').catch(() => null),
       ]);
       const familyById = new Map(
-        (setupResponse.data?.families || []).map(family => [String(family._id), family]),
+        (setupResponse?.data?.families || []).map(family => [String(family._id), family]),
       );
       const stockFamily = row => row.itemId?.familyId?.code ? row.itemId.familyId
         : familyById.get(String(row.itemId?.familyId?._id || row.itemId?.familyId));
@@ -61,7 +67,8 @@ export default function ChoppingBatchPage() {
           const option = itemPickerOption({ ...row.itemId, familyId: stockFamily(row), baseUom: row.baseUom });
           const key = `lot:${row._id}`;
           const lotNo = row.lotId?.lotNo;
-          const stockDetails = [lotNo, row.warehouseId?.name, `${row.available} ${row.baseUom}`].filter(Boolean).join(' · ');
+          const maxQuantity = row.qualityStatus === 'REJECTED' ? Number(row.onHand) - Number(row.reserved || 0) : row.available;
+          const stockDetails = [lotNo, row.warehouseId?.name, `${maxQuantity} ${row.baseUom}`].filter(Boolean).join(' · ');
           return {
             ...option,
             key,
@@ -76,9 +83,9 @@ export default function ChoppingBatchPage() {
             lotNo,
             qualityStatus: row.qualityStatus,
             processStatus: row.processStatus,
-            maxQuantity: row.available,
+            maxQuantity,
           };
-        });
+        }).filter(source => source.maxQuantity > 0);
       setSources(stockSources);
     } catch (error) {
       Toast.error(error?.response?.data?.message || 'Unable to load chopping stock');
@@ -94,8 +101,51 @@ export default function ChoppingBatchPage() {
     () => new Map(sources.map(source => [source.key, source])),
     [sources],
   );
+
+  async function addRoll() {
+    if (requestPending.current) return;
+    const serialNo = serialInput.trim();
+    setScanError('');
+    if (!/^\d{16}$/.test(serialNo)) {
+      setScanError('Scan or enter the 16-digit serial on the NC roll.');
+      return;
+    }
+    if (rolls.some(roll => roll.serialNo === serialNo)) {
+      setScanError('This roll is already on the chopping batch.');
+      return;
+    }
+    requestPending.current = true;
+    setLookingUpRoll(true);
+    try {
+      const { data } = await axiosInstance.get(`/api/inventory/serials/${serialNo}/product`, { skipGlobalLoading: true });
+      if (data.actions?.choppingSerialSupported !== true) {
+        setScanError('Posting scanned rolls requires the updated ERP API.');
+        return;
+      }
+      if (data.inventory?.qualityStatus !== 'REJECTED' || data.inventory?.state !== 'AVAILABLE'
+        || data.lot?.qualityStatus !== 'REJECTED' || data.lot?.processStatus !== 'REJECTED'
+        || data.lot?.status !== 'OPEN' || !data.item?._id || !data.lot?.warehouseId) {
+        setScanError('This serial is not an available rejected roll.');
+        return;
+      }
+      if (data.weightUom !== 'kg' || !(Number(data.weight) > 0)) {
+        setScanError('This roll has no recorded weight in kg. Use the lot input for rolls recorded together.');
+        return;
+      }
+      setRolls(current => [...current, data]);
+      setInputs(current => current.filter(row => row.sourceKey || row.quantity));
+      setSerialInput('');
+    } catch (error) {
+      setScanError(getApiErrorMessage(error, 'Unable to look up the roll.'));
+    } finally {
+      requestPending.current = false;
+      setLookingUpRoll(false);
+    }
+  }
+
   const submit = async event => {
     event.preventDefault();
+    if (requestPending.current) return;
     const materialInputs = inputs.map(row => {
       const source = sourceByKey.get(row.sourceKey);
       return {
@@ -108,18 +158,35 @@ export default function ChoppingBatchPage() {
         quantity: Number(row.quantity),
       };
     });
+    const scannedInputs = rolls.map(roll => ({
+      itemId: roll.item._id,
+      warehouseId: roll.lot.warehouseId,
+      lotNo: roll.lot.lotNo,
+      bin: roll.lot.bin,
+      qualityStatus: 'REJECTED',
+      processStatus: 'REJECTED',
+      quantity: 1,
+      serialNos: [roll.serialNo],
+    }));
+    const payload = { ...form, outputQuantity: Number(form.outputQuantity), inputs: [...materialInputs, ...scannedInputs] };
+    if (!payload.inputs.length || payload.inputs.some(row => !row.itemId || !Number.isFinite(row.quantity) || row.quantity <= 0)) {
+      Toast.error('Add a scanned NC roll or enter a valid quantity from a stock lot.');
+      return;
+    }
+    const fingerprint = JSON.stringify(payload);
+    if (submission.current?.fingerprint !== fingerprint) submission.current = { fingerprint, key: operationRequestKey('chopping') };
+    requestPending.current = true;
     setSaving(true);
     try {
-      const response = await axiosInstance.post('/api/manufacturing/chopping-batches', {
-        ...form,
-        outputQuantity: Number(form.outputQuantity),
-        inputs: materialInputs,
-      }, {
-        headers: { 'Idempotency-Key': requestKey() },
+      const response = await axiosInstance.post('/api/manufacturing/chopping-batches', payload, {
+        headers: { 'Idempotency-Key': submission.current.key },
       });
       Toast.success(response?.api?.message || 'Chopping batch posted');
       setResult(response.data?.transaction?.processMetrics || null);
       setInputs([emptyInput()]);
+      setRolls([]);
+      setSerialInput('');
+      setScanError('');
       setForm({
         batchNo: '',
         outputItemId: '',
@@ -129,8 +196,9 @@ export default function ChoppingBatchPage() {
       });
       await load();
     } catch (error) {
-      Toast.error(error?.response?.data?.message || 'Unable to post chopping batch');
+      Toast.error(getApiErrorMessage(error, 'Unable to post chopping batch'));
     } finally {
+      requestPending.current = false;
       setSaving(false);
     }
   };
@@ -145,25 +213,45 @@ export default function ChoppingBatchPage() {
         </p>
       </div>
       <section className="space-y-3 rounded-xl border border-white-100 p-5">
+        <h2 className="font-semibold">Scanned NC rolls</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          <CustomInput label="NC roll serial" name="choppingSerial" value={serialInput} inputMode="numeric" maxLength={16}
+            placeholder="Scan or enter 16 digits" parent_className="mb-0 max-w-sm" disabled={saving}
+            onChange={event => setSerialInput(event.target.value)} onKeyDown={event => {
+              if (event.key === 'Enter') { event.preventDefault(); addRoll(); }
+            }} />
+          <SubmitButton type="button" label="Add scanned roll" loading={lookingUpRoll} disabled={saving || !serialInput.trim()} onClick={addRoll} />
+        </div>
+        {scanError && <StatusNotice severity="error">{scanError}</StatusNotice>}
+        {rolls.length > 0 && <ul className="space-y-2 text-sm">
+          {rolls.map(roll => <li key={roll.serialNo} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-color-100 px-3 py-2">
+            <span>{roll.serialNo} · {roll.product.name} · {mixingWeight(roll.weight)} · {roll.lot.lotNo}</span>
+            <button type="button" className="btn-border" disabled={saving} onClick={() => setRolls(current => current.filter(row => row.serialNo !== roll.serialNo))}>Remove roll</button>
+          </li>)}
+        </ul>}
+      </section>
+      <fieldset disabled={saving} className="space-y-5">
+      <section className="space-y-3 rounded-xl border border-white-100 p-5">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold">Stored inputs</h2>
           <button
             type="button"
             className="text-blue-500 hover:underline"
+            disabled={inputs.some(row => !row.sourceKey || !(Number(row.quantity) > 0))}
             onClick={() => setInputs(current => [...current, emptyInput()])}
           >
-            Add input
+            Add stock lot
           </button>
         </div>
         {inputs.map((row, index) => {
           const selected = sourceByKey.get(row.sourceKey);
           return (
-            <div key={index} className="grid grid-cols-1 gap-x-4 rounded-lg border border-white-100 p-3 md:grid-cols-2">
+            <div key={row.key} className="grid grid-cols-1 gap-x-4 rounded-lg border border-white-100 p-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
               <AdaptiveSelectInput
                 force explicitSelection
                 label={`Input ${index + 1}`}
                 name={`chopInput-${index}`}
-                placeholder="Select ET, rejected roll or Chopped Fibre"
+                placeholder="Select ET, a grouped NC lot or Chopped Fibre"
                 value={row.sourceKey}
                 onChange={event => {
                   updateInput(index, {
@@ -187,6 +275,7 @@ export default function ChoppingBatchPage() {
                 onChange={event => updateInput(index, { quantity: event.target.value })}
                 required
               />
+              <button type="button" className="btn-border self-start md:mt-6" onClick={() => setInputs(current => current.filter(input => input.key !== row.key))}>Remove lot</button>
             </div>
           );
         })}
@@ -246,7 +335,8 @@ export default function ChoppingBatchPage() {
           }))}
         />
       </section>
-      <SubmitButton loading={saving} label="Post Chopping Conversion" />
+      </fieldset>
+      <SubmitButton loading={saving} disabled={lookingUpRoll || (!inputs.length && !rolls.length)} label="Post Chopping Conversion" />
       {result && (
         <section className="grid grid-cols-2 gap-3 rounded-xl border border-green-500/30 bg-green-500/10 p-4 md:grid-cols-4">
           {[

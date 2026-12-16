@@ -715,10 +715,11 @@ export default function CampaignOperations({ campaignId, canEdit, view = 'produc
         onSave={data => { setResult(data); setReview(null); }}
       />
       {receiving && <CampaignOutputReceipt campaignId={campaignId} warehouses={outputWarehouses}
+        stripPackagingItems={result?.options?.stripPackagingItems}
         onClose={() => setReceiving(false)} onSaved={data => {
           setResult(data);
           setReceiving(false);
-          Toast.success('Production received into stock');
+          Toast.success('Production output recorded');
         }} />}
     </section>
   );

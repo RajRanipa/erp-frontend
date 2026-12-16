@@ -380,7 +380,7 @@ export default function CampaignReportPage() {
                 {loading ? (
                   <tr><td colSpan="5" className="px-4 py-10 text-center text-sm text-white-500">Building shift summary…</td></tr>
                 ) : report?.grouped?.length ? report.grouped.map(group => (
-                  <tr key={`${group.item?._id || 'unmapped'}-${group.productCode}-${group.statusOk}-${group.temperatureValue}-${group.densityValue}-${group.sizeCode}`} className="hover:bg-white-100">
+                  <tr key={`${group.item?._id || 'unmapped'}-${group.family?._id || ''}-${group.productCode}-${group.statusOk}-${group.temperatureValue}-${group.densityValue}-${group.sizeCode}`} className="hover:bg-white-100">
                     <td className="px-4 py-3"><ItemIdentity record={group} /></td>
                     <td className="px-4 py-3 text-sm text-white-700">{specificationText(group)}</td>
                     <td className="px-4 py-3"><QualityBadge accepted={group.statusOk} /></td>

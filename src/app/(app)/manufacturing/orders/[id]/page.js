@@ -51,6 +51,8 @@ export default function ProductionOrderDetailPage({ params }) {
   };
 
   if (!order) return <Loading variant="skeleton" className="h-64" />;
+  const isBoardOrder = order.outputItemId?.familyId?.code === 'BOARD';
+  const isModuleOrder = order.outputItemId?.familyId?.code === 'MODULE';
 
   const lotColumns = [
     { key: 'lotNo', header: 'Lot' },
@@ -176,7 +178,7 @@ export default function ProductionOrderDetailPage({ params }) {
         {canUpdate && order.status === 'DRAFT' && (
           <SubmitButton
             type="button"
-            label="Release & consume raw materials"
+            label={isModuleOrder ? 'Release and issue Module materials' : 'Release & consume raw materials'}
             loading={busy === 'release'}
             onClick={() => post('release', {}, 'release')}
           />
@@ -223,7 +225,19 @@ export default function ProductionOrderDetailPage({ params }) {
           pagination={false}
         />
       </section>
-      {canUpdate && order.status === 'RELEASED' && !(order.outputLotIds || []).length && (
+      {!!order.directStripLots?.length && (
+        <section className="space-y-3">
+          <h2 className="font-semibold">Direct Module Strip lots</h2>
+          <Table columns={[
+            { key: 'reference', header: 'Production reference' },
+            { key: 'lot', header: 'Lot', render: row => row.outputInventoryLotId?.lotNo || '—' },
+            { key: 'quantity', header: 'Strips', align: 'right' },
+            { key: 'weight', header: 'Measured kg', align: 'right', render: row => row.weightKg },
+            { key: 'remaining', header: 'Held quantity', align: 'right', render: row => row.outputInventoryLotId?.onHandQuantity ?? '—' },
+          ]} data={order.directStripLots} rowKey={row => row._id} pagination={false} />
+        </section>
+      )}
+      {isBoardOrder && canUpdate && order.status === 'RELEASED' && !(order.outputLotIds || []).length && (
         <form
           className="rounded-xl border border-white-100 p-4"
           onSubmit={event => {
@@ -257,7 +271,7 @@ export default function ProductionOrderDetailPage({ params }) {
           <SubmitButton loading={busy === 'draw'} label="Post Drawn WIP" />
         </form>
       )}
-      {(order.outputLotIds || []).length > 0 && (
+      {isBoardOrder && (order.outputLotIds || []).length > 0 && (
         <section className="space-y-3">
           <h2 className="font-semibold">Board WIP lots</h2>
           <Table

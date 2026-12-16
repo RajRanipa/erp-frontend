@@ -34,6 +34,11 @@ export default function SerialLabels({ serials = [], onClose }) {
       <div id="serial-labels" className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {serials.map(serial => (
           <article key={serial.serialNo} className="serial-label flex flex-col gap-2 rounded-lg border border-white-100 bg-background p-4">
+            {(serial.qualityStatus === 'REJECTED' || serial.lotId?.qualityStatus === 'REJECTED') && (
+              <p className="rounded border border-red-600 px-2 py-1 text-center font-bold text-red-600 print:border-black print:text-black">
+                NC / REJECTED
+              </p>
+            )}
             <div className="min-w-0 space-y-1 text-sm">
               <p className="font-semibold">{serial.traceSnapshot?.manufacturerName}</p>
               <p className="truncate">{formatDisplayName(serial.traceSnapshot?.productName)}</p>

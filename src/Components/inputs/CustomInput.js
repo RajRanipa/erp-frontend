@@ -11,6 +11,7 @@ const CustomInput = ({
   value,
   onChange,
   onBlur,
+  onKeyDown,
   required = false,
   readOnly = false,
   disabled = false,
@@ -86,6 +87,7 @@ const CustomInput = ({
           value={value}
           onChange={handleChange}
           onBlur={handleBlur}
+          onKeyDown={onKeyDown}
           required={required}
           maxLength={maxLength}
           readOnly={readOnly}
