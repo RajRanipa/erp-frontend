@@ -62,16 +62,18 @@ export default function PurchaseOrderForm({ orderId = null }) {
       try {
         const [warehouses, existingOrder] = await Promise.all([
           procurementApi.lookup('warehouses', { limit: 100 }, { signal: controller.signal }),
-          orderId ? procurementApi.getOrder(orderId, { signal: controller.signal }) : null,
+          orderId ? procurementApi.getOrder(orderId, { params: { view: 'edit' }, signal: controller.signal }) : null,
         ]);
         if (controller.signal.aborted) return;
         const order = existingOrder?.data;
         const orderItems = (order?.lines || []).map(line => ({
+          ...(typeof line.itemId === 'object' ? line.itemId : {}),
           _id: String(line.itemId?._id || line.itemId),
-          name: line.itemName,
-          sku: line.sku,
+          name: line.itemName || line.itemId?.name,
+          sku: line.sku || line.itemId?.sku,
           categoryKey: line.categoryKey,
-          UOM: line.uom,
+          baseUom: line.uom || line.itemId?.baseUom,
+          UOM: line.uom || line.itemId?.baseUom,
           purchasePrice: line.unitPrice,
         }));
         const itemMap = new Map(orderItems.map(item => [String(item._id), item]));

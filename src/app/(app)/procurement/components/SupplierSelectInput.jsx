@@ -16,11 +16,10 @@ function supplierOption(supplier) {
 
 function renderSupplier({ label, supplier }) {
   const taxId = supplier.taxProfile?.taxId;
-  const details = [supplier.code, taxId ? `Tax ID ${taxId}` : ''].filter(Boolean).join(' · ');
   return (
     <div>
       <div>{label}</div>
-      {details && <div className="mt-0.5 text-xs font-normal text-secondary-text">{details}</div>}
+      {taxId && <div className="mt-0.5 text-xs font-normal text-secondary-text">Tax ID {taxId}</div>}
     </div>
   );
 }
@@ -60,7 +59,7 @@ export default function SupplierSelectInput({ supplier, onSupplierChange, disabl
       name="supplierId"
       value={selectedId}
       disabled={disabled}
-      placeholder="Search company name or code"
+      placeholder="Search company name"
       className={`${inputClass} pr-9`}
       parent_className="mb-0"
       options={options}
