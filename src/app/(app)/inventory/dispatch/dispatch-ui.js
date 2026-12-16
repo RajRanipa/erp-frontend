@@ -51,7 +51,8 @@ export function DispatchStatus({ status }) {
   return <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${colors[status] || ''}`}>{labels[status] || status}</span>;
 }
 
-export const orderedUnits = order => (order.lines || []).reduce((sum, line) => sum + Number(line.quantity || 0), 0);
+export const needsScan = line => line.serialTracked !== false;
+export const requiredScans = order => (order.lines || []).reduce((sum, line) => sum + (needsScan(line) ? Number(line.quantity || 0) : 0), 0);
 
 export function LoadProgress({ scanned, total, label = 'Loading progress' }) {
   if (scanned == null) return <p className="text-sm text-secondary-text">Progress unavailable</p>;

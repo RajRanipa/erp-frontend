@@ -10,10 +10,12 @@ import TextArea from '@/Components/inputs/TextArea';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import useAuthz from '@/hooks/useAuthz';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
+import { validStockQuantity, wholeStockQuantity } from '@/utils/inventoryDisplay';
 import { endpoint, panel, root, salesRequestId, secondary, useSalesData } from '../ui';
 
 const searchItems = ({ search }, signal) => apiClient.get('/api/inventory/stock', { params: { view: 'sales-picker', search }, signal });
 const blank = key => ({ key, itemId: '', quantity: '', item: null });
+const completeLine = line => Boolean(line.itemId) && validStockQuantity(line.quantity, line.item);
 
 export default function NewSalesOrder() {
   const router = useRouter();
@@ -43,9 +45,9 @@ export default function NewSalesOrder() {
     event.preventDefault();
     if (busy) return;
     const items = lines.map(({ itemId, quantity }) => ({ itemId, quantity: Number(quantity) }));
-    if (items.some(line => !line.itemId || !Number.isSafeInteger(line.quantity) || line.quantity < 1)
+    if (lines.some(line => !completeLine(line))
       || new Set(items.map(line => line.itemId)).size !== items.length) {
-      setError('Pick a different product for each line and enter a positive whole quantity.');
+      setError('Choose a different item for each line and enter a quantity in its stock unit.');
       return;
     }
     if (newCustomer ? customerName.trim().length < 2 : !customer) {
@@ -65,7 +67,7 @@ export default function NewSalesOrder() {
   if (!allowed) return <p className="p-5">Sales order submission access is required.</p>;
   return <section className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
     <Link className={secondary} href={root}>← Sales Orders</Link>
-    <header><h1 className="text-2xl font-semibold">New sales order</h1><p className="mt-1 text-sm">Send a confirmed customer order to the office. No stock is reserved or issued.</p></header>
+    <header><h1 className="text-2xl font-semibold">New sales order</h1><p className="mt-1 text-sm">Send the confirmed order to the office. Stock is issued when dispatch is completed.</p></header>
     <form className="space-y-4" onSubmit={submit}>
       <section className={panel}>
         <h2 className="mb-2 font-semibold">Customer</h2>
@@ -78,7 +80,7 @@ export default function NewSalesOrder() {
             onChange={event => setCustomer(customerRows.get(event.target.value) || null)} />}
       </section>
       <section className={`${panel} space-y-3`}>
-        <div><h2 className="font-semibold">Products</h2><p className="text-sm">Choose items that can be scanned during dispatch. The unit comes from the item master.</p></div>
+        <div><h2 className="font-semibold">Products</h2><p className="text-sm">Enter each quantity in the item’s stock unit.</p></div>
         {lines.map(line => <div className="grid items-start gap-x-3 sm:grid-cols-[2fr_1fr_auto]" key={line.key}>
           <div>
             <ItemSelectInput label="Item" name={`item-${line.key}`} value={line.itemId} searchItems={searchItems} required
@@ -90,11 +92,11 @@ export default function NewSalesOrder() {
               })} />
             {line.item && <div className="-mt-2 mb-3"><ItemStockAvailability item={line.item} /></div>}
           </div>
-          <CustomInput type="number" min="1" max="1000" step="1" label={line.item?.baseUom ? `Quantity (${line.item.baseUom})` : 'Quantity'} name={`quantity-${line.key}`} value={line.quantity} required
+          <CustomInput type="number" min={wholeStockQuantity(line.item) ? 1 : 0.000001} step={wholeStockQuantity(line.item) ? 1 : 0.000001} label={line.item?.baseUom ? `Quantity (${line.item.baseUom})` : 'Quantity'} name={`quantity-${line.key}`} value={line.quantity} required
             onChange={event => setLines(current => current.map(row => row.key === line.key ? { ...row, quantity: event.target.value } : row))} />
           {lines.length > 1 && <button className={secondary} type="button" onClick={() => setLines(current => current.filter(row => row.key !== line.key))}>Remove</button>}
         </div>)}
-        <button className={secondary} disabled={lines.length >= 30} type="button" onClick={() => setLines(current => [...current, blank(key.current++)])}>+ Add item</button>
+        <button className={secondary} disabled={lines.length >= 30 || lines.some(line => !completeLine(line))} type="button" onClick={() => setLines(current => [...current, blank(key.current++)])}>+ Add item</button>
       </section>
       <section className={panel}>
         <h2 className="mb-3 font-semibold">Dispatch preferences <span className="font-normal">(optional)</span></h2>

@@ -103,6 +103,11 @@ export default function SalesOrderDetail() {
         {canAssign && !showDispatch && <button type="button" className={primary} onClick={() => setShowDispatch(true)}>Create dispatch order</button>}
         {dispatch && isOpen && !can('warehouses:read') && <p className="text-sm">Warehouse read access is required to assign a dispatch.</p>}
         {can('dispatch:manage') && order.dispatchOrderId && <Link className={primary} href={`/inventory/dispatch/${order.dispatchOrderId}`}>Open dispatch order</Link>}
+        {can('inventory:read') && order.dispatch?.transactionIds?.map((transaction, index) => (
+          <Link key={transaction} className={secondary} href={`/inventory/movements?transactionId=${transaction}`}>
+            {order.dispatch.transactionIds.length > 1 ? `Stock issue ${index + 1}` : 'View stock issue'}
+          </Link>
+        ))}
         {office && isOpen && !showDispatch && <button type="button" className={`${secondary} text-red-600 dark:text-red-400`} disabled={cancelling} onClick={cancel}>Cancel sales order</button>}
       </div>
     </>}

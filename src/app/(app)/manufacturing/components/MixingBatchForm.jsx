@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddButton from '@/Components/buttons/AddButton';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import Dialog from '@/Components/Dialog';
+import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import CustomInput from '@/Components/inputs/CustomInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 import SelectInput from '@/Components/inputs/SelectInput';
 import TextArea from '@/Components/inputs/TextArea';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
-import { recordMixingBatch, searchMixingItems } from '../lib/manufacturingApi';
+import { getMixingWarehouses, recordMixingBatch, searchMixingItems } from '../lib/manufacturingApi';
 import { formatDateTime } from '../lib/formatters';
 import { factoryDateTime, MIXING_GRADES, mixingWeight, operationDateError, operationRequestKey } from '../lib/mixing';
 
@@ -31,6 +32,10 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
   const [date, setDate] = useState(() => factoryDateTime(now).date);
   const [time, setTime] = useState('');
   const [note, setNote] = useState('');
+  const [warehouses, setWarehouses] = useState(null);
+  const [selectedWarehouse, setSelectedWarehouse] = useState('');
+  const [warehouseError, setWarehouseError] = useState('');
+  const [warehouseRetry, setWarehouseRetry] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const completeMaterials = materials.every(completeMaterial);
@@ -39,6 +44,7 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
   const campaignStart = Number.isFinite(campaignDate) ? new Date(campaignDate).toISOString().slice(0, 10) : undefined;
   const latest = factoryDateTime(Number.isFinite(shutdown) ? Math.min(now, shutdown) : now);
   const hasShots = materials.some(row => isShots(row.item));
+  const warehouseId = selectedWarehouse || (warehouses?.length === 1 ? String(warehouses[0]._id) : '');
   const total = useMemo(() => materials.reduce((sum, row) => {
     const weight = Number(row.weightKg);
     return sum + (Number.isFinite(weight) && weight > 0 ? weight : 0);
@@ -55,6 +61,17 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
     refreshClock();
     return () => clearTimeout(timer);
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const controller = new AbortController();
+    getMixingWarehouses(controller.signal).then(rows => {
+      if (!controller.signal.aborted) setWarehouses(rows);
+    }).catch(err => {
+      if (!controller.signal.aborted) setWarehouseError(getApiErrorMessage(err, 'Unable to load material warehouses.'));
+    });
+    return () => controller.abort();
+  }, [open, warehouseRetry]);
 
   const searchItems = useCallback(async (params, signal) => {
     const { data } = await searchMixingItems(params.search, signal);
@@ -96,6 +113,10 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
       setError('Choose the mix grade.');
       return;
     }
+    if (!warehouses?.some(warehouse => String(warehouse._id) === warehouseId)) {
+      setError('Choose the warehouse that provided the materials.');
+      return;
+    }
     const rows = materials.map(row => ({ itemId: itemId(row.item), weightKg: Number(row.weightKg) }));
     if (!completeMaterials) {
       setError('Select a material and enter its actual weight for each row.');
@@ -112,6 +133,7 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
     }
     const payload = {
       campaignId,
+      warehouseId,
       grade,
       materials: rows,
       ...(hasShots ? { approvedShortsKg: shorts } : {}),
@@ -161,6 +183,24 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
           {Number.isFinite(shutdown) ? (
             <p className="text-xs text-secondary-text">Furnace shutdown was recorded on {formatDateTime(shutdown)} IST.</p>
           ) : null}
+          <div className="space-y-1">
+            <AdaptiveSelectInput label="Material warehouse" name="mixingWarehouse" value={warehouseId}
+              options={(warehouses || []).map(warehouse => ({ value: String(warehouse._id), label: warehouse.name }))}
+              onChange={event => setSelectedWarehouse(event.target.value)}
+              disabled={!warehouses?.length} parent_className="mb-0" required
+              placeholder={warehouses === null && !warehouseError ? 'Loading warehouses…' : 'Choose the warehouse that provided the materials'} />
+            {warehouseError ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <p role="alert" className="text-error">{warehouseError}</p>
+                <button type="button" className="btn-border" onClick={() => {
+                  setWarehouseError('');
+                  setWarehouseRetry(value => value + 1);
+                }}>Retry</button>
+              </div>
+            ) : warehouses?.length === 0 ? (
+              <p role="status" className="text-sm text-secondary-text">Add an active material warehouse before recording a mix.</p>
+            ) : <p className="text-sm text-secondary-text">Saving the batch issues these weights from this warehouse.</p>}
+          </div>
           <div className="space-y-3">
             <h3 className="font-medium text-primary-text">Materials weighed</h3>
             {materials.map((row, index) => (
@@ -225,7 +265,7 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
         {error ? <p role="alert" className="text-sm text-error">{error}</p> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="btn-border" disabled={saving} onClick={onClose}>Cancel</button>
-          <SubmitButton label="Save batch" loading={saving} />
+          <SubmitButton label="Save batch and issue stock" loading={saving} disabled={!warehouseId || Boolean(warehouseError)} />
         </div>
       </form>
     </Dialog>

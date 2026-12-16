@@ -21,7 +21,7 @@ const PAGE_SIZE = 20;
 const ALL = 'ALL';
 const DEFAULT_FILTERS = { campaign: ALL, grade: ALL, search: '', page: 1 };
 
-function BatchDetails({ batch, mayOpenCampaign, onClose }) {
+function BatchDetails({ batch, mayOpenCampaign, mayOpenInventory, onClose }) {
   if (!batch) return <Dialog open={false} />;
   return (
     <Dialog open onClose={onClose} title={`Batch ${batch.batchNo}`} size="md" side="center" dialogHight="max-h-[78vh]">
@@ -55,6 +55,28 @@ function BatchDetails({ batch, mayOpenCampaign, onClose }) {
             <dt className="text-secondary-text">Total weighed</dt>
             <dd className="font-medium text-primary-text">{mixingWeight(batch.totalKg)}</dd>
           </div>
+          <div>
+            <dt className="text-secondary-text">Material warehouse</dt>
+            <dd className="font-medium text-primary-text">{batch.warehouse?.name || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-secondary-text">Stock issue</dt>
+            <dd className="font-medium text-primary-text">
+              {batch.inventoryTransactionId && mayOpenInventory ? (
+                <Link className="text-action hover:underline" href={`/inventory/movements?transactionId=${batch.inventoryTransactionId}`}>
+                  {batch.inventoryTransactionNo || 'View stock issue'}
+                </Link>
+              ) : batch.inventoryTransactionId ? 'Posted' : 'No issue recorded'}
+            </dd>
+          </div>
+          {batch.inventoryReversalTransactionId && <div>
+            <dt className="text-secondary-text">Stock reversal</dt>
+            <dd className="font-medium text-primary-text">{mayOpenInventory ? (
+              <Link className="text-action hover:underline" href={`/inventory/movements?transactionId=${batch.inventoryReversalTransactionId}`}>
+                {batch.inventoryReversalTransactionNo || 'View stock reversal'}
+              </Link>
+            ) : 'Stock restored'}</dd>
+          </div>}
         </dl>
         {batch.active === false ? (
           <p className="rounded-lg border border-error/30 bg-error/5 p-3 text-sm text-error">
@@ -185,7 +207,7 @@ export default function MixingBatchesPage() {
 
   function onSaved(result) {
     const message = editor.type === 'mix'
-      ? 'Mixing batch recorded'
+      ? 'Mixing batch recorded and stock issued'
       : `${result.fedCount} ${result.fedCount === 1 ? 'batch' : 'batches'} marked as fed`;
     Toast.success(message);
     closeEditor();
@@ -261,7 +283,7 @@ export default function MixingBatchesPage() {
         </section>
       )}
 
-      <BatchDetails batch={selected} mayOpenCampaign={can('campaigns:read')} onClose={() => setSelected(null)} />
+      <BatchDetails batch={selected} mayOpenCampaign={can('campaigns:read')} mayOpenInventory={can('inventory:read')} onClose={() => setSelected(null)} />
       {editor?.type === 'mix' && mayRecord ? (
         <MixingBatchForm key={editor.key} campaign={editor.campaign} open={editor.open} onClose={closeEditor} onSaved={onSaved} />
       ) : null}

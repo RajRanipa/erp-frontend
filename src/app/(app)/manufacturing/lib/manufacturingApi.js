@@ -7,6 +7,11 @@ export async function getMixingBatches(params, signal) {
   return response.data;
 }
 
+export async function getMixingWarehouses(signal) {
+  const { data } = await axiosInstance.get(`${mixingBatchesPath}/warehouses`, { signal, skipGlobalLoading: true });
+  return Array.isArray(data) ? data : data?.warehouses || [];
+}
+
 export async function getDailyMixingReport(date, signal) {
   const response = await axiosInstance.get(`${mixingBatchesPath}/report`, {
     params: { date }, signal, skipGlobalLoading: true,
@@ -68,6 +73,20 @@ export async function getCampaignOperations(campaignId, signal) {
     skipGlobalLoading: true,
   });
   return response.data;
+}
+
+export async function searchCampaignOperatorOutput(campaignId, { search, familyCode, grade }, signal) {
+  const { data } = await axiosInstance.get(`/api/campaigns/${campaignId}/operations/items`, {
+    params: { kind: 'OPERATOR_OUTPUT', search, familyCode, grade }, signal, skipGlobalLoading: true,
+  });
+  return Array.isArray(data) ? data : [];
+}
+
+export async function recordCampaignOutput(campaignId, output, key) {
+  const { data } = await axiosInstance.post(`/api/campaigns/${campaignId}/operations/entries`, output, {
+    headers: { 'Idempotency-Key': key },
+  });
+  return data;
 }
 
 export async function saveCampaignPlan(campaignId, plan) {

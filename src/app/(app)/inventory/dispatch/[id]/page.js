@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import useAuthz from '@/hooks/useAuthz';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
-import { actionClass, DispatchBack, DispatchStatus, LoadProgress, orderedUnits, ordersEndpoint, panelClass, useDispatchData } from '../dispatch-ui';
+import { actionClass, DispatchBack, DispatchStatus, LoadProgress, needsScan, ordersEndpoint, panelClass, requiredScans, useDispatchData } from '../dispatch-ui';
 
 function Attribute({ label, children }) {
   return <div className="flex flex-wrap items-baseline gap-x-2">
@@ -27,6 +27,7 @@ function ProductCard({ line, scans, status }) {
   const packing = line.packingLabels?.length ? line.packingLabels.join(' · ') : Array.isArray(line.packingLabels) && status === 'ASSIGNED' ? 'No matching stock' : 'Not recorded';
   const name = formatDisplayName(line.name || product.name) || 'Item';
   const completed = status === 'COMPLETED';
+  const scannedItem = needsScan(line);
   return <article className={`${panelClass} min-w-0 space-y-4`}>
     <h3 className="break-words text-lg font-semibold">{name}</h3>
     <dl className="space-y-1.5 text-sm">
@@ -37,8 +38,11 @@ function ProductCard({ line, scans, status }) {
       {line.lotNo && <Attribute label="Requested lot">{line.lotNo}</Attribute>}
     </dl>
     <div className="space-y-2 border-t border-current/15 pt-3">
-      <p className="text-sm font-medium">Order quantity: {line.quantity} {product.baseUom || 'units'}{status === 'ASSIGNED' && <span className="ml-2 text-secondary-text">· {Math.max(0, line.quantity - scans.length)} left</span>}</p>
-      <LoadProgress scanned={scans.length} total={line.quantity} label={`Loading progress for ${name}`} />
+      <p className="text-sm font-medium">{completed ? 'Issued' : 'To load'} {line.quantity} {line.baseUom || product.baseUom || 'units'}
+        {scannedItem && status === 'ASSIGNED' && <span className="ml-2 text-secondary-text">· {Math.max(0, line.quantity - scans.length)} left to scan</span>}
+      </p>
+      {scannedItem ? <LoadProgress scanned={scans.length} total={line.quantity} label={`Loading progress for ${name}`} />
+        : status === 'ASSIGNED' && <p className="text-sm text-secondary-text">Confirm the loaded quantity in the app.</p>}
     </div>
     {(line.sku || product.sku) && <p className="break-words text-xs text-secondary-text">SKU: {line.sku || product.sku}</p>}
     {scans.length > 0 && <details className="border-t border-current/15 pt-2 text-sm">
@@ -60,6 +64,8 @@ export default function DispatchOrderDetail() {
   if (!allowed) return <p className="p-4">Dispatch management access is required.</p>;
 
   const status = cancelled === id ? 'CANCELLED' : order?.status;
+  const scanTotal = order ? requiredScans(order) : 0;
+  const scansComplete = (order?.scans?.length || 0) >= scanTotal;
   const scansByItem = new Map();
   for (const scan of order?.scans || []) {
     if (!scansByItem.has(scan.itemId)) scansByItem.set(scan.itemId, []);
@@ -87,10 +93,17 @@ export default function DispatchOrderDetail() {
         <p className="font-medium">Vehicle {order.vehicleNo}</p>
         {order.salesOrderId && can('salesorders:manage') && <Link className={actionClass} href={`/sales-orders/${order.salesOrderId}`}>View source sales order</Link>}
         {order.notes && <p className="whitespace-pre-wrap break-words text-sm text-secondary-text">{order.notes}</p>}
-        <div className="max-w-lg"><LoadProgress scanned={order.scans?.length || 0} total={orderedUnits(order)} label="Truck loading progress" /></div>
+        {scanTotal > 0 && <div className="max-w-lg"><LoadProgress scanned={order.scans?.length || 0} total={scanTotal} label="Truck loading progress" /></div>}
         {status === 'ASSIGNED' && order.conflictingSerials?.length > 0
           ? <p role="alert" className="text-sm text-red-600 dark:text-red-400">Conflicting labels: {order.conflictingSerials.join(', ')}. Check the truck and remove the scans from the incorrect order.</p>
-          : status === 'ASSIGNED' && (order.scans?.length || 0) > 0 && (order.scans?.length || 0) === orderedUnits(order) && <p className="text-sm text-secondary-text">All labels scanned. Waiting for the dispatcher to complete the order and issue stock.</p>}
+          : status === 'ASSIGNED' && scansComplete && <p className="text-sm text-secondary-text">Waiting for the dispatcher to complete the load and issue stock.</p>}
+        {status === 'COMPLETED' && can('inventory:read') && order.transactionIds?.length > 0 && (
+          <div className="flex flex-wrap gap-2">{order.transactionIds.map((transaction, index) => (
+            <Link key={transaction} className={actionClass} href={`/inventory/movements?transactionId=${transaction}`}>
+              {order.transactionIds.length > 1 ? `Stock issue ${index + 1}` : 'View stock issue'}
+            </Link>
+          ))}</div>
+        )}
       </header>
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Products to load</h2>

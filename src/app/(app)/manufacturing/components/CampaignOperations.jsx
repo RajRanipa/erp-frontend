@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import AddButton from '@/Components/buttons/AddButton';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import Dialog from '@/Components/Dialog';
@@ -12,7 +13,9 @@ import Loading from '@/Components/Loading';
 import { Toast } from '@/Components/toast';
 import { getApiEnvelope, getApiErrorMessage } from '@/lib/axiosInstance';
 import { formatDisplayName } from '@/utils/displayName.mjs';
+import useAuthz from '@/hooks/useAuthz';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import CampaignOutputReceipt from './CampaignOutputReceipt';
 import { formatDateTime } from '../lib/formatters';
 import { mixingDateTime, mixingMaterialName } from '../lib/mixing';
 import {
@@ -165,7 +168,7 @@ function entryDetails(row) {
   }
 }
 
-const entryColumns = [
+const buildEntryColumns = canReadStock => [
   { key: 'at', header: 'Date and time (IST)', render: row => row.type === 'MIX' ? mixingDateTime(row) : formatDateTime(row.at) },
   { key: 'type', header: 'Entry', render: row => eventLabels[row.type] || row.type || '—' },
   {
@@ -174,6 +177,15 @@ const entryColumns = [
     render: row => (
       <div className="max-w-2xl break-words">
         <p>{entryDetails(row) || '—'}</p>
+        {[
+          [row.inventoryTransactionId, row.inventoryTransactionNo, 'Stock issue'],
+          [row.inventoryReversalTransactionId, row.inventoryReversalTransactionNo, 'Stock reversal'],
+          [row.outputInventoryTransactionId, row.outputInventoryTransactionNo, 'Stock receipt'],
+        ].filter(([id]) => id).map(([id, number, label]) => canReadStock ? (
+          <Link key={id} className="mr-3 text-xs text-action hover:underline" href={`/inventory/movements?transactionId=${id}`}>
+            {[label, number].filter(Boolean).join(' · ')}
+          </Link>
+        ) : <span key={id} className="mr-3 text-xs text-secondary-text">{label} posted</span>)}
         {row.note && row.note !== row.reason ? <p className="text-xs text-secondary-text">{row.note}</p> : null}
         {row.active === false ? (
           <p className="mt-1 text-xs text-error">
@@ -476,11 +488,13 @@ function EntryReview({ action, campaignId, entry, getBackFocus, onCancel, onSave
 }
 
 export default function CampaignOperations({ campaignId, canEdit, view = 'production-plan' }) {
+  const { can } = useAuthz();
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(false);
   const [review, setReview] = useState(null);
+  const [receiving, setReceiving] = useState(false);
   const requestRef = useRef(null);
   const reviewTrigger = useRef(null);
   const refreshButton = useRef(null);
@@ -515,6 +529,8 @@ export default function CampaignOperations({ campaignId, canEdit, view = 'produc
   const withheld = summary?.withheldManualOutputs || [];
   const mayEditPlan = canEdit && result?.campaign?.status !== 'COMPLETED';
   const mayReview = canEdit && ['RUNNING', 'COMPLETED'].includes(result?.campaign?.status);
+  const mayReceiveOutput = can('production:create') && result?.campaign?.status === 'RUNNING';
+  const outputWarehouses = result?.options?.outputWarehouses || [];
 
   function beginReview(action, entry, event) {
     reviewTrigger.current = event.currentTarget;
@@ -525,12 +541,13 @@ export default function CampaignOperations({ campaignId, canEdit, view = 'produc
     reviewTrigger.current?.isConnected ? reviewTrigger.current : refreshButton.current
   ), []);
 
+  const entryColumns = buildEntryColumns(can('inventory:read'));
   const columns = mayReview ? [
     ...entryColumns,
     {
       key: 'actions',
       header: 'Action',
-      render: row => row.active !== false ? (
+      render: row => row.active !== false && !row.outputInventoryTransactionId && !row.feed ? (
         <button
           type="button"
           className="btn-border whitespace-nowrap"
@@ -615,10 +632,15 @@ export default function CampaignOperations({ campaignId, canEdit, view = 'produc
           <section id="run-summary" hidden={view !== 'run-summary'} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Run summary</h2>
-              <button ref={refreshButton} type="button" className="btn-border" disabled={loading || editing || Boolean(review)} onClick={refresh}>
-                Refresh
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {mayReceiveOutput && <button type="button" className="btn-primary" disabled={loading || !outputWarehouses.length || Boolean(review)}
+                  onClick={() => setReceiving(true)}>Receive manual production</button>}
+                <button ref={refreshButton} type="button" className="btn-border" disabled={loading || editing || Boolean(review)} onClick={refresh}>
+                  Refresh
+                </button>
+              </div>
             </div>
+            {mayReceiveOutput && !outputWarehouses.length && <p className="text-sm text-secondary-text">Add an active warehouse to receive manual output.</p>}
             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <OperationCard
                 title="Total fibre produced"
@@ -689,6 +711,12 @@ export default function CampaignOperations({ campaignId, canEdit, view = 'produc
         onCancel={() => setReview(null)}
         onSave={data => { setResult(data); setReview(null); }}
       />
+      {receiving && <CampaignOutputReceipt campaignId={campaignId} warehouses={outputWarehouses}
+        onClose={() => setReceiving(false)} onSaved={data => {
+          setResult(data);
+          setReceiving(false);
+          Toast.success('Production received into stock');
+        }} />}
     </section>
   );
 }

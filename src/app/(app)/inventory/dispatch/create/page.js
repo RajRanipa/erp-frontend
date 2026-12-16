@@ -5,6 +5,7 @@ import { formatDisplayName } from '@/utils/displayName.mjs';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
+import { validStockQuantity, wholeStockQuantity } from '@/utils/inventoryDisplay';
 import useAuthz from '@/hooks/useAuthz';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import CustomInput from '@/Components/inputs/CustomInput';
@@ -13,9 +14,10 @@ import TextArea from '@/Components/inputs/TextArea';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { actionClass, DispatchBack, dispatchPath, ordersEndpoint, panelClass, useDispatchData } from '../dispatch-ui';
 
-const blankLine = (key = 0) => ({ key, itemId: '', quantity: '', lotNo: '' });
+const blankLine = (key = 0) => ({ key, itemId: '', item: null, quantity: '', lotNo: '' });
 const blankForm = () => ({ reference: '', vehicleNo: '', warehouseId: '', assignedTo: '', notes: '', lines: [blankLine()] });
-const dispatchItems = { inventory: true, serialTracked: true };
+const dispatchItems = { inventory: true };
+const completeLine = line => Boolean(line.itemId) && validStockQuantity(line.quantity, line.item);
 
 export default function CreateDispatch() {
   const router = useRouter();
@@ -39,8 +41,8 @@ export default function CreateDispatch() {
       setError('Use only one line for each product.');
       return;
     }
-    if (lines.some(line => !Number.isInteger(line.quantity) || line.quantity < 1) || lines.reduce((sum, line) => sum + line.quantity, 0) > 1000) {
-      setError('Enter whole quantities with a total of no more than 1,000 units.');
+    if (form.lines.some(line => !completeLine(line))) {
+      setError('Choose an item and enter its quantity in the stock unit.');
       return;
     }
     attempt.current ||= Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('');
@@ -69,7 +71,7 @@ export default function CreateDispatch() {
         <div className="grid gap-x-4 md:grid-cols-2">
           <CustomInput label="Office reference" name="reference" required maxLength={100} value={form.reference} onChange={event => update('reference', event.target.value)} />
           <CustomInput label="Vehicle number" name="vehicleNo" required maxLength={32} value={form.vehicleNo} onChange={event => update('vehicleNo', event.target.value)} />
-          <AdaptiveSelectInput label="Warehouse" name="warehouseId" placeholder="Select warehouse" required force explicitSelection value={form.warehouseId} onChange={event => update('warehouseId', event.target.value)} options={warehouses.data.map(row => ({ value: row._id, label: row.name }))} />
+          <AdaptiveSelectInput label="Warehouse" name="warehouseId" placeholder="Select warehouse" required force explicitSelection value={form.warehouseId} onChange={event => update('warehouseId', event.target.value)} options={warehouses.data.filter(row => !row.status || row.status === 'active').map(row => ({ value: row._id, label: row.name }))} />
           <AdaptiveSelectInput label="Dispatcher" name="assignedTo" placeholder="Search dispatcher by name" required force explicitSelection emptyMessage="No matching dispatchers" value={form.assignedTo} onChange={event => update('assignedTo', event.target.value)} options={assignees.data.map(row => ({ value: row._id, label: formatDisplayName(row.name) }))} />
         </div>
         <TextArea label="Loading notes" name="notes" maxLength={500} value={form.notes} onChange={event => update('notes', event.target.value)} />
@@ -78,14 +80,19 @@ export default function CreateDispatch() {
         <h2 className="font-semibold">Products to load</h2>
         {form.lines.map((line, index) => {
           const change = (key, value) => update('lines', form.lines.map((row, i) => i === index ? { ...row, [key]: value } : row));
+          const whole = wholeStockQuantity(line.item);
           return <div className="grid gap-x-4 md:grid-cols-[2fr_1fr_1fr_auto]" key={line.key}>
-            <ItemSelectInput label="Item" name={`item-${line.key}`} value={line.itemId} filters={dispatchItems} onChange={event => change('itemId', event.target.value)} required />
-            <CustomInput label="Units" name={`units-${line.key}`} required type="number" min="1" max="1000" step="1" value={line.quantity} onChange={event => change('quantity', event.target.value)} />
+            <ItemSelectInput label="Item" name={`item-${line.key}`} value={line.itemId} filters={dispatchItems} selectedItem={line.item}
+              excludedItemIds={form.lines.filter(other => other.key !== line.key && other.itemId).map(other => other.itemId)}
+              onItemChange={item => setForm(current => ({ ...current, lines: current.lines.map(row => row.key !== line.key ? row : {
+                ...row, item, itemId: item?._id || '', quantity: '', lotNo: '',
+              }) }))} required />
+            <CustomInput label={line.item?.baseUom ? `Quantity (${line.item.baseUom})` : 'Quantity'} name={`units-${line.key}`} required type="number" min={whole ? 1 : 0.000001} step={whole ? 1 : 0.000001} value={line.quantity} onChange={event => change('quantity', event.target.value)} />
             <CustomInput label="Stock lot (optional)" name={`lot-${line.key}`} maxLength={120} value={line.lotNo} onChange={event => change('lotNo', event.target.value)} />
             {form.lines.length > 1 && <button type="button" className={`${actionClass} self-center`} aria-label={`Remove item ${index + 1}`} onClick={() => update('lines', form.lines.filter((_, i) => index !== i))}>Remove</button>}
           </div>;
         })}
-        <button type="button" className={`${actionClass} disabled:opacity-50`} disabled={busy || form.lines.length >= 30} onClick={() => update('lines', [...form.lines, blankLine(nextLineKey.current++)])}>+ Add item</button>
+        <button type="button" className={`${actionClass} disabled:opacity-50`} disabled={busy || form.lines.length >= 30 || form.lines.some(line => !completeLine(line))} onClick={() => update('lines', [...form.lines, blankLine(nextLineKey.current++)])}>+ Add item</button>
       </section>
       {error && <p role="alert" className="text-red-500">{error}</p>}
       <SubmitButton label="Assign dispatch" loading={busy} disabled={!form.warehouseId || !form.assignedTo || form.lines.some(line => !line.itemId)} />

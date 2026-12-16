@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import useAuthz from '@/hooks/useAuthz';
-import { actionClass, dispatchPath, DispatchStatus, LoadProgress, orderedUnits, ordersEndpoint, panelClass, useDispatchData } from './dispatch-ui';
+import { actionClass, dispatchPath, DispatchStatus, LoadProgress, ordersEndpoint, panelClass, requiredScans, useDispatchData } from './dispatch-ui';
 
 export default function OfficeDispatch() {
   const { can } = useAuthz();
@@ -18,7 +18,7 @@ export default function OfficeDispatch() {
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 className="text-2xl font-semibold">Dispatch orders</h1>
-        <p className="mt-1 text-sm text-secondary-text">Assign truck loads and track what the dispatcher has scanned.</p>
+        <p className="mt-1 text-sm text-secondary-text">Assign truck loads and track loading and stock issue.</p>
       </div>
       <Link href={`${dispatchPath}/create`} className="inline-flex min-h-10 items-center justify-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800">Create dispatch order</Link>
     </header>
@@ -41,9 +41,11 @@ export default function OfficeDispatch() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="break-words font-semibold">{order.reference}</h2><DispatchStatus status={order.status} />
             </div>
-            <p className="text-sm text-secondary-text">{order.vehicleNo} · {orderedUnits(order)} to load</p>
+            <p className="text-sm text-secondary-text">{order.vehicleNo} · {(order.lines || []).length} {(order.lines || []).length === 1 ? 'product' : 'products'}</p>
           </div>
-          <LoadProgress scanned={order.scanCount ?? (order.status === 'COMPLETED' ? orderedUnits(order) : null)} total={orderedUnits(order)} label={`Loading progress for ${order.reference}`} />
+          {requiredScans(order) > 0 ? (
+            <LoadProgress scanned={order.scanCount ?? (order.status === 'COMPLETED' ? requiredScans(order) : null)} total={requiredScans(order)} label={`Loading progress for ${order.reference}`} />
+          ) : <p className="text-sm text-secondary-text">{order.status === 'COMPLETED' ? 'Quantity issued' : order.status === 'ASSIGNED' ? 'Load by quantity' : ''}</p>}
           <span className="hidden text-lg text-secondary-text sm:inline" aria-hidden="true">›</span>
         </Link>
       </li>)}
