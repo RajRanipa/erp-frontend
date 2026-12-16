@@ -239,7 +239,7 @@ export default function ItemMasterForm({
             onChange={handleFamilyChange}
             options={activeFamilies.map(family => ({
               value: family._id,
-              label: `<div class="flex flex-col items-start"><span>${family.name}</span> <span class="text-sm text-white-400"> ${family.itemClassId?.name || ''} </span> </div>`,
+              label: `<div class="flex flex-col items-start"><span>${family.code === 'SHORTS' ? 'Shot' : family.name}</span> <span class="text-sm text-white-400"> ${family.itemClassId?.name || ''} </span> </div>`,
             }))}
             required
             disabled={!editable}

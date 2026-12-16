@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Dialog from '@/Components/Dialog';
+import StatusNotice from '@/Components/StatusNotice';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import CustomInput from '@/Components/inputs/CustomInput';
 import SelectInput from '@/Components/inputs/SelectInput';
@@ -104,10 +105,12 @@ function BatchDetails({ batch, mayOpenCampaign, mayOpenInventory, onClose }) {
             emptyMessage="No material weights were found."
           />
         </div>
-        {batch.approvedShortsKg != null ? (
+        {batch.actualShortsKg > 0 || batch.approvedShortsKg != null ? (
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-secondary-text">
-            <span>Shots used <strong className="text-primary-text">{mixingWeight(batch.actualShortsKg)}</strong></span>
-            <span>Manager’s Shots quantity <strong className="text-primary-text">{mixingWeight(batch.approvedShortsKg)}</strong></span>
+            <span>Shot used <strong className="text-primary-text">{mixingWeight(batch.actualShortsKg)}</strong></span>
+            {batch.approvedShortsKg != null ? (
+              <span>Manager’s Shot quantity <strong className="text-primary-text">{mixingWeight(batch.approvedShortsKg)}</strong></span>
+            ) : null}
           </div>
         ) : null}
         {batch.note ? <p className="whitespace-pre-wrap break-words text-sm">{batch.note}</p> : null}
@@ -185,7 +188,7 @@ export default function MixingBatchesPage() {
     { key: 'campaign', header: 'Campaign', render: row => row.campaign?.name || '—' },
     { key: 'grade', header: 'Grade', render: row => mixingGradeLabel(row.grade) },
     { key: 'totalKg', header: 'Total weighed', align: 'right', render: row => mixingWeight(row.totalKg) },
-    { key: 'actualShortsKg', header: 'Shots used', align: 'right', render: row => mixingWeight(row.actualShortsKg) },
+    { key: 'actualShortsKg', header: 'Shot used', align: 'right', render: row => mixingWeight(row.actualShortsKg) },
   ], []);
 
   const activeCampaign = data?.activeCampaign;
@@ -230,9 +233,7 @@ export default function MixingBatchesPage() {
         ) : null}
       </header>
       {!loading && !error && mayRecord && !activeCampaign ? (
-        <p className="rounded-lg border border-color-100 p-3 text-sm text-secondary-text">
-          Start a campaign to record a new mix.
-        </p>
+        <StatusNotice>Start a campaign to record a new mix.</StatusNotice>
       ) : null}
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Mixing Batches view">

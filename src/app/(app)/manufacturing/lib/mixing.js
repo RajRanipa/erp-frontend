@@ -25,8 +25,13 @@ export function mixingWeight(value) {
   return value == null || !Number.isFinite(Number(value)) ? '—' : `${displayWeight.format(Number(value))} kg`;
 }
 
+export function shotDisplayName(name) {
+  return name?.replace(/\b(?:shorts?|shots?)\b(?:\s+recoverable by-product\b)?/gi, 'Shot');
+}
+
 export function mixingMaterialName(material) {
-  const name = formatDisplayName(material.name)?.replace(/\bshorts\b/gi, 'Shots') || material.sku || '—';
+  const displayName = formatDisplayName(material.name);
+  const name = (material.family === 'SHORTS' ? shotDisplayName(displayName) : displayName) || material.sku || '—';
   const grade = material.chemicalGrade;
   return grade && !name.toLowerCase().includes(String(grade).toLowerCase()) ? `${name} · ${grade}` : name;
 }

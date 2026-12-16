@@ -46,7 +46,7 @@ const outputLabels = {
   BULK: 'Bulk fibre',
   ET: 'ET',
   NC: 'NC rejected rolls',
-  SHORTS: 'Shots recovered',
+  SHORTS: 'Shot recovered',
   MODULE_STRIP: 'Module strips',
   BOARD: 'Board',
   MODULE: 'Module',
@@ -143,7 +143,7 @@ function entryDetails(row) {
       return [
         row.batchNo ? `Batch ${row.batchNo}` : '',
         row.grade ? gradeLabel(row.grade) : '',
-        row.approvedShortsKg != null ? `Shots set by manager: ${quantity(row.approvedShortsKg, 'kg')}` : '',
+        row.approvedShortsKg != null ? `Shot set by manager: ${quantity(row.approvedShortsKg, 'kg')}` : '',
         row.materials?.length ? row.materials.map(material =>
           `${mixingMaterialName(material)} · ${quantity(material.weightKg, 'kg')}`).join(', ') : '',
       ].filter(Boolean).join(' · ');
@@ -662,7 +662,10 @@ export default function CampaignOperations({ campaignId, canEdit, view = 'produc
               <OperationCard
                 title="Materials in recorded mixes"
                 value={quantity(summary.totalMaterialsKg, 'kg')}
-                detail={`Shots used ${quantity(summary.actualShortsKg, 'kg')} · Approved ${quantity(summary.approvedShortsKg, 'kg')}`}
+                detail={[
+                  `Shot used ${quantity(summary.actualShortsKg, 'kg')}`,
+                  summary.approvedShortsKg > 0 ? `Manager’s Shot quantity ${quantity(summary.approvedShortsKg, 'kg')}` : '',
+                ].filter(Boolean).join(' · ')}
               />
             </dl>
             <h4 className="font-medium">Production output</h4>

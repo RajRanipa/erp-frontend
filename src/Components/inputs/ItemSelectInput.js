@@ -147,6 +147,7 @@ export default function ItemSelectInput({
   }, [matches, selectedId, selectedItem, selection, local, excludedItemIds]);
 
   const selected = options.find(option => option.value === selectedId);
+  const searchError = !local && requestKey === result.key && result.error;
   const selectedDetails = showSelectedSpecifications && selected
     && (selected.temperature || selected.density || selected.size)
     ? <SpecificationLine temperature={selected.temperature} density={selected.density} size={selected.size} /> : null;
@@ -155,7 +156,7 @@ export default function ItemSelectInput({
     {...props} force explicitSelection value={value} placeholder={placeholder}
     options={options} renderOption={renderItem} remoteSearch={!local} searching={searching}
     description={selectedDetails || props.description}
-    emptyMessage={(!local && requestKey === result.key && result.error) || 'No matching items'}
+    emptyMessage={searchError ? <span className="text-error">{searchError}</span> : 'No matching items'}
     onSearch={local ? undefined : text => setQuery(text.trim().slice(0, 150))}
     onChange={event => {
       const item = options.find(option => option.value === event.target.value)?.item || null;

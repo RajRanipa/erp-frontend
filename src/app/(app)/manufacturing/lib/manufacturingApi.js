@@ -1,4 +1,5 @@
 import { axiosInstance } from '@/lib/axiosInstance';
+import { shotDisplayName } from './mixing';
 
 const mixingBatchesPath = '/api/manufacturing/mixing-batches';
 
@@ -26,9 +27,9 @@ export async function getPendingMixingBatches(params, signal) {
   return response.data;
 }
 
-export async function searchMixingItems(search, signal) {
+export async function searchMixingItems(search, signal, grade) {
   const response = await axiosInstance.get(`${mixingBatchesPath}/items`, {
-    params: { search },
+    params: { search, grade },
     signal,
     skipGlobalLoading: true,
   });
@@ -36,6 +37,10 @@ export async function searchMixingItems(search, signal) {
     data: (Array.isArray(response.data) ? response.data : []).map(item => ({
       ...item,
       baseUom: item.baseUom || item.uom,
+      ...((item.type || item.familyId?.code) === 'SHORTS' ? {
+        name: shotDisplayName(item.name),
+        familyId: item.familyId ? { ...item.familyId, name: 'Shot' } : item.familyId,
+      } : {}),
     })),
   };
 }

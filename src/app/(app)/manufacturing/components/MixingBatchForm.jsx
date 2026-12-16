@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AddButton from '@/Components/buttons/AddButton';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import Dialog from '@/Components/Dialog';
+import StatusNotice from '@/Components/StatusNotice';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import CustomInput from '@/Components/inputs/CustomInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
@@ -16,9 +17,9 @@ import { factoryDateTime, MIXING_GRADES, mixingWeight, operationDateError, opera
 
 const materialRow = key => ({ key, item: null, weightKg: '' });
 const itemId = item => item?._id || item?.itemId;
-const itemGrade = item => item?.grade
-  || item?.attributes?.find(attribute => attribute.code === 'classification_temperature')?.normalizedValue;
-const isShots = item => (item?.type || item?.familyId?.code) === 'SHORTS';
+const itemGrade = item => String(item?.grade
+  || item?.attributes?.find(attribute => attribute.code === 'classification_temperature')?.normalizedValue || '');
+const matchesGrade = (item, grade) => !itemGrade(item) || itemGrade(item) === grade;
 const MIN_MATERIAL_KG = 0.000001;
 const completeMaterial = row => Boolean(itemId(row.item))
   && Number.isFinite(Number(row.weightKg)) && Number(row.weightKg) >= MIN_MATERIAL_KG;
@@ -27,7 +28,6 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
   const pending = useRef(null);
   const [grade, setGrade] = useState('');
   const [materials, setMaterials] = useState(() => [materialRow(0)]);
-  const [approvedShortsKg, setApprovedShortsKg] = useState('');
   const [now, setNow] = useState(Date.now);
   const [date, setDate] = useState(() => factoryDateTime(now).date);
   const [time, setTime] = useState('');
@@ -36,6 +36,8 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
   const [selectedWarehouse, setSelectedWarehouse] = useState('');
   const [warehouseError, setWarehouseError] = useState('');
   const [warehouseRetry, setWarehouseRetry] = useState(0);
+  const [materialResult, setMaterialResult] = useState(null);
+  const [materialRetry, setMaterialRetry] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const completeMaterials = materials.every(completeMaterial);
@@ -43,8 +45,8 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
   const campaignDate = campaign.startDate ? Date.parse(campaign.startDate) : NaN;
   const campaignStart = Number.isFinite(campaignDate) ? new Date(campaignDate).toISOString().slice(0, 10) : undefined;
   const latest = factoryDateTime(Number.isFinite(shutdown) ? Math.min(now, shutdown) : now);
-  const hasShots = materials.some(row => isShots(row.item));
   const warehouseId = selectedWarehouse || (warehouses?.length === 1 ? String(warehouses[0]._id) : '');
+  const materialAvailability = materialResult?.grade === grade && materialResult.retry === materialRetry ? materialResult : null;
   const total = useMemo(() => materials.reduce((sum, row) => {
     const weight = Number(row.weightKg);
     return sum + (Number.isFinite(weight) && weight > 0 ? weight : 0);
@@ -73,17 +75,34 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
     return () => controller.abort();
   }, [open, warehouseRetry]);
 
-  const searchItems = useCallback(async (params, signal) => {
-    const { data } = await searchMixingItems(params.search, signal);
-    return { data: data.filter(item => !(itemGrade(item) && grade && itemGrade(item) !== grade)) };
+  const loadMaterials = useCallback(async (search, signal) => {
+    const { data } = await searchMixingItems(search, signal, grade);
+    return { data: data.filter(item => matchesGrade(item, grade)) };
   }, [grade]);
+
+  useEffect(() => {
+    if (!open || !grade) return undefined;
+    const controller = new AbortController();
+    loadMaterials(undefined, controller.signal).then(({ data }) => {
+      if (!controller.signal.aborted) setMaterialResult({ grade, retry: materialRetry, items: data });
+    }).catch(err => {
+      if (!controller.signal.aborted) setMaterialResult({
+        grade, retry: materialRetry, error: getApiErrorMessage(err, 'Unable to load mixing materials.'),
+      });
+    });
+    return () => controller.abort();
+  }, [open, grade, materialRetry, loadMaterials]);
+
+  const initialMaterials = materialAvailability?.items;
+  const searchItems = useCallback(({ search }, signal) => (
+    search || !initialMaterials ? loadMaterials(search, signal) : { data: initialMaterials }
+  ), [initialMaterials, loadMaterials]);
 
   function changeGrade(value) {
     setGrade(value);
     setMaterials(current => current.map(row => (
-      itemGrade(row.item) && itemGrade(row.item) !== value ? materialRow(row.key) : row
+      matchesGrade(row.item, value) ? row : materialRow(row.key)
     )));
-    setApprovedShortsKg('');
   }
 
   function updateMaterial(key, patch) {
@@ -126,17 +145,11 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
       setError('Enter each material once. Combine its weights if needed.');
       return;
     }
-    const shorts = approvedShortsKg.trim() === '' ? undefined : Number(approvedShortsKg);
-    if (hasShots && (shorts === undefined || !Number.isFinite(shorts) || shorts < 0)) {
-      setError('Enter the Shots weight set by the manager.');
-      return;
-    }
     const payload = {
       campaignId,
       warehouseId,
       grade,
       materials: rows,
-      ...(hasShots ? { approvedShortsKg: shorts } : {}),
       date,
       ...(time ? { time } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
@@ -190,26 +203,39 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
               disabled={!warehouses?.length} parent_className="mb-0" required
               placeholder={warehouses === null && !warehouseError ? 'Loading warehouses…' : 'Choose the warehouse that provided the materials'} />
             {warehouseError ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                <p role="alert" className="text-error">{warehouseError}</p>
-                <button type="button" className="btn-border" onClick={() => {
-                  setWarehouseError('');
-                  setWarehouseRetry(value => value + 1);
-                }}>Retry</button>
-              </div>
+              <StatusNotice severity="error">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>{warehouseError}</span>
+                  <button type="button" className="btn-border" onClick={() => {
+                    setWarehouseError('');
+                    setWarehouseRetry(value => value + 1);
+                  }}>Retry</button>
+                </div>
+              </StatusNotice>
             ) : warehouses?.length === 0 ? (
-              <p role="status" className="text-sm text-secondary-text">Add an active material warehouse before recording a mix.</p>
+              <StatusNotice>Add an active material warehouse before recording a mix.</StatusNotice>
             ) : <p className="text-sm text-secondary-text">Saving the batch issues these weights from this warehouse.</p>}
           </div>
           <div className="space-y-3">
             <h3 className="font-medium text-primary-text">Materials weighed</h3>
+            {materialAvailability?.error ? (
+              <StatusNotice severity="error">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>{materialAvailability.error}</span>
+                  <button type="button" className="btn-border" onClick={() => setMaterialRetry(value => value + 1)}>Retry</button>
+                </div>
+              </StatusNotice>
+            ) : initialMaterials?.length === 0 ? (
+              <StatusNotice>No active mixing materials stocked in kg match this grade.</StatusNotice>
+            ) : null}
             {materials.map((row, index) => (
               <div key={row.key} className="grid grid-cols-2 items-start gap-3 border-b border-color-100 pb-3 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
                 <div className="col-span-2 min-w-0 sm:col-span-1">
                   <ItemSelectInput
+                    key={`${grade}:${row.key}`}
                     name={`mixing-material-${row.key}`}
                     label="Material"
-                    placeholder={grade ? 'Search silica, alumina, zirconia or Shots' : 'Select the grade first'}
+                    placeholder={!grade ? 'Select the grade first' : !materialAvailability ? 'Loading materials…' : 'Search silica, alumina, zirconia or Shot'}
                     value={itemId(row.item) || ''}
                     selectedItem={row.item}
                     excludedItemIds={materials.filter(other => other.key !== row.key).map(other => itemId(other.item)).filter(Boolean)}
@@ -218,7 +244,7 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
                       weightKg: itemId(item) === itemId(row.item) ? row.weightKg : '',
                     })}
                     searchItems={searchItems}
-                    disabled={!grade}
+                    disabled={!initialMaterials?.length}
                     className="min-w-0 pr-9"
                     parent_className="mb-0"
                     dropdownHeight="max-h-48"
@@ -247,13 +273,6 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
               <p className="ml-auto text-sm font-medium text-primary-text">Total {mixingWeight(total)}</p>
             </div>
           </div>
-          {hasShots ? (
-            <div className="max-w-xs">
-              <CustomInput label="Manager’s Shots quantity (kg)" name="mixingApprovedShorts" type="number" min={0} step="any"
-                value={approvedShortsKg} onChange={event => setApprovedShortsKg(event.target.value)}
-                parent_className="mb-0" inlineError required />
-            </div>
-          ) : null}
           <details className="rounded-lg border border-color-100 px-3 py-2 text-sm">
             <summary className="cursor-pointer font-medium text-primary-text">Add a remark</summary>
             <div className="mt-3 space-y-3">
@@ -262,10 +281,10 @@ export default function MixingBatchForm({ campaign, open, onClose, onSaved }) {
             </div>
           </details>
         </fieldset>
-        {error ? <p role="alert" className="text-sm text-error">{error}</p> : null}
+        {error ? <StatusNotice severity="error">{error}</StatusNotice> : null}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="btn-border" disabled={saving} onClick={onClose}>Cancel</button>
-          <SubmitButton label="Save batch and issue stock" loading={saving} disabled={!warehouseId || Boolean(warehouseError)} />
+          <SubmitButton label="Save batch and issue stock" loading={saving} disabled={!warehouseId || Boolean(warehouseError) || !initialMaterials?.length} />
         </div>
       </form>
     </Dialog>
