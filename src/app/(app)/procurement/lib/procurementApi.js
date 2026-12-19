@@ -96,18 +96,6 @@ export const money = (value, currency = 'INR') => {
   }
 };
 
-export const shortDate = value => {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : new Intl.DateTimeFormat('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }).format(date);
-};
-
 export const supplierName = document =>
   document?.supplierId?.legalName
   || document?.supplierId?.name

@@ -1,5 +1,5 @@
 import { formatDisplayName } from '@/utils/displayName.mjs';
-import { formatDate, formatDateTime } from './formatters';
+import { formatDate, formatDateTime } from '@/utils/date.mjs';
 
 export const MIXING_GRADES = [
   { value: '1260', label: '1260 °C' },
@@ -43,7 +43,7 @@ export function factoryDateTime(value) {
 
 export function mixingDateTime({ date, time, at }) {
   if (!date) return formatDateTime(at);
-  return time ? formatDateTime(`${date}T${time}+05:30`) : formatDate(date);
+  return time ? formatDateTime(`${date}T${time}`) : formatDate(date);
 }
 
 export function operationDateError(date, time, { maxAt = Date.now(), minDate } = {}) {

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '@/utils/date.mjs';
 import Link from 'next/link';
 import { useCallback, useDeferredValue, useEffect, useState } from 'react';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
@@ -15,7 +16,6 @@ import {
 import {
   money,
   procurementApi,
-  shortDate,
   supplierName,
   warehouseName,
 } from '../lib/procurementApi';
@@ -34,8 +34,8 @@ const CONFIG = {
     cells: row => [
       row.poNumber,
       supplierName(row),
-      shortDate(row.orderDate),
-      shortDate(row.expectedDeliveryDate),
+      formatDate(row.orderDate),
+      formatDate(row.expectedDeliveryDate),
       money(row.totals?.grandTotal, row.currency),
       row.status,
     ],
@@ -55,7 +55,7 @@ const CONFIG = {
       row.purchaseOrderId?.poNumber || '—',
       supplierName(row),
       warehouseName(row),
-      shortDate(row.receivedAt),
+      formatDate(row.receivedAt),
       row.status,
     ],
   },
@@ -74,7 +74,7 @@ const CONFIG = {
       row.goodsReceiptId?.grnNumber || '—',
       row.purchaseOrderId?.poNumber || '—',
       supplierName(row),
-      shortDate(row.returnDate),
+      formatDate(row.returnDate),
       row.status,
     ],
   },
@@ -92,7 +92,7 @@ const CONFIG = {
       row.invoiceNumber,
       row.supplierInvoiceNumber,
       supplierName(row),
-      shortDate(row.invoiceDate),
+      formatDate(row.invoiceDate),
       money(row.totals?.grandTotal, row.currency),
       row.matchStatus,
       row.status,

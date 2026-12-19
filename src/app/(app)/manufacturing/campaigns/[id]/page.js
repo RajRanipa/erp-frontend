@@ -1,6 +1,7 @@
 'use client';
 
 import { formatDisplayName } from '@/utils/displayName.mjs';
+import { formatDate, formatDateTime, formatTime } from '@/utils/date.mjs';
 
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import BaseDatePicker from '@/Components/inputs/BaseDatePicker';
@@ -11,7 +12,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CampaignOperations from '../../components/CampaignOperations';
 import CampaignStatusBadge from '../../components/CampaignStatusBadge';
-import { formatDate, formatDateTime, formatDateTimeParts, formatWeight, specificationText, todayInIndia } from '../../lib/formatters';
+import { formatWeight, specificationText, todayInIndia } from '../../lib/formatters';
 import {
   getAllCampaignProductionRecords,
   getCampaign,
@@ -19,9 +20,11 @@ import {
 } from '../../lib/manufacturingApi';
 import Loading from '@/Components/Loading';
 
+const DAY_SHIFT_START = formatTime('07:30');
+const NIGHT_SHIFT_START = formatTime('19:30');
 const SHIFT_OPTIONS = [
-  { value: 'DAY', label: 'Day · 07:30 AM–07:30 PM' },
-  { value: 'NIGHT', label: 'Night · 07:30 PM–07:30 AM' },
+  { value: 'DAY', label: `Day · ${DAY_SHIFT_START}–${NIGHT_SHIFT_START}` },
+  { value: 'NIGHT', label: `Night · ${NIGHT_SHIFT_START}–${DAY_SHIFT_START}` },
 ];
 
 const QUALITY_OPTIONS = [
@@ -80,8 +83,8 @@ const PRODUCTION_COLUMNS = [
   {
     key: 'manufactured_at',
     header: 'Manufactured at',
-    className: 'px-4 py-3 text-sm',
-    render: row => formatDateTimeParts(row.at),
+    className: 'whitespace-nowrap px-4 py-3 text-sm',
+    render: row => formatDateTime(row.at),
   },
   {
     key: 'item',
@@ -323,7 +326,9 @@ export default function CampaignReportPage() {
         {!loading &&<div className='p-5'>
           <div className="mb-4">
             <h2 className="text-lg font-semibold">Shift report filters</h2>
-            <p className="mt-1 text-sm text-white-500">Day: selected date 07:30 AM–07:30 PM. Night: selected date 07:30 PM–next date 07:30 AM (IST).</p>
+            <p className="mt-1 text-sm text-white-500">
+              Day: selected date {DAY_SHIFT_START}–{NIGHT_SHIFT_START}. Night: selected date {NIGHT_SHIFT_START}–next date {DAY_SHIFT_START} (IST).
+            </p>
           </div>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <div>

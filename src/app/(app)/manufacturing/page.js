@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import useAuthz from '@/hooks/useAuthz';
 import CampaignStatusBadge from './components/CampaignStatusBadge';
-import { formatDate, formatDateTime, formatWeight } from './lib/formatters';
+import { formatDate, formatDateTime } from '@/utils/date.mjs';
+import { formatWeight } from './lib/formatters';
 import { getCampaignOverview } from './lib/manufacturingApi';
 
 const WORKSPACES = [

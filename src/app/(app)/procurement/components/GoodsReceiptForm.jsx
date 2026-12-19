@@ -5,6 +5,7 @@ import { formatDisplayName } from '@/utils/displayName.mjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubmitButton from '@/Components/buttons/SubmitButton';
+import DateTimeField from '@/Components/inputs/DateTimeField';
 import { Toast } from '@/Components/toast';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
 import { ErrorBanner, Field, PageTitle, inputClass } from './ProcurementUI';
@@ -230,7 +231,7 @@ export default function GoodsReceiptForm({ receiptId = null }) {
           </select>
         </Field>
         <Field label="Received date" required>
-          <input type="date" className={inputClass} value={form.receivedAt} onChange={event => updateField('receivedAt', event.target.value)} />
+          <DateTimeField className={inputClass} value={form.receivedAt} onChange={event => updateField('receivedAt', event.target.value)} />
         </Field>
         <Field label="Supplier invoice no.">
           <input className={inputClass} value={form.supplierInvoiceNo} onChange={event => updateField('supplierInvoiceNo', event.target.value)} />
@@ -309,8 +310,8 @@ export default function GoodsReceiptForm({ receiptId = null }) {
                     </td>
                   ))}
                   <td className="px-3 py-2">
-                    <input
-                      type="date"
+                    <DateTimeField
+                      aria-label="Expiry date"
                       className={`${inputClass} w-40`}
                       value={line.expiresAt}
                       onChange={event => updateLine(line.poLineId, 'expiresAt', event.target.value)}

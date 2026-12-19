@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '@/utils/date.mjs';
 import Link from 'next/link';
 import { useState } from 'react';
 import useAuthz from '@/hooks/useAuthz';
@@ -66,7 +67,7 @@ export default function SalesOrders() {
     <ul className="space-y-3 flex flex-col gap-3">{orders.map(order => <li key={order._id}>
       <Link href={`${root}/${order._id}`} className={`${panel} flex flex-wrap items-center justify-between gap-3 hover:bg-current/5`}>
         <div><p className="text-xs font-medium">{order.number}</p><h2 className="text-lg font-semibold">{order.customerName}</h2>
-          <p className="text-sm">{order.lines.length} product {order.lines.length === 1 ? 'line' : 'lines'}{order.requestedDispatchDate ? ` · Requested ${order.requestedDispatchDate}` : ''}</p></div>
+          <p className="text-sm">{order.lines.length} product {order.lines.length === 1 ? 'line' : 'lines'}{order.requestedDispatchDate ? ` · Requested ${formatDate(order.requestedDispatchDate)}` : ''}</p></div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end"><OrderStatus order={order} />
           {order.status === 'CONFIRMED' && !order.customerReady && <span className="text-xs text-amber-700 dark:text-amber-300">Customer setup needed</span>}
         </div>

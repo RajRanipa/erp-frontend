@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 
 import Link from 'next/link';
@@ -81,7 +82,7 @@ export default function SalesOrderDetail() {
       <header className={`${panel} space-y-2`}>
         <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold">{order.number}</h1><OrderStatus order={order} /></div>
         <p className="text-lg font-medium">{order.customerName}</p>
-        {order.requestedDispatchDate && <p>Requested dispatch: {order.requestedDispatchDate}</p>}
+        {order.requestedDispatchDate && <p>Requested dispatch: {formatDate(order.requestedDispatchDate)}</p>}
         {order.transportName && <p>Transporter: {order.transportName}</p>}
         {(order.dispatch?.vehicleNo || order.vehicleNo) && <p>Vehicle: {order.dispatch?.vehicleNo || order.vehicleNo}</p>}
         {order.notes && <p className="whitespace-pre-wrap break-words">{order.notes}</p>}

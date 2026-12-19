@@ -1,6 +1,7 @@
 // src/app/(auth)/setup/components/Step7Review.jsx
 'use client';
 import React from 'react';
+import { formatDateTime } from '@/utils/date.mjs';
 
 /**
  * Step7Review — read-only summary before finishing setup.
@@ -118,8 +119,8 @@ export default function Step7Review({ values = {}, saving, onBack }) {
             <dd className="text-sm text-most-text">{v.timezone || '—'}</dd>
           </div>
           <div className="flex flex-col">
-            <dt className="text-xs text-primary-text">Date Format</dt>
-            <dd className="text-sm text-most-text">{v.dateFormat || '—'}</dd>
+            <dt className="text-xs text-primary-text">ERP date and time display</dt>
+            <dd className="text-sm text-most-text">{formatDateTime('2026-02-01T23:22:03')} IST</dd>
           </div>
           <div className="flex flex-col">
             <dt className="text-xs text-primary-text">Fiscal Year Start</dt>

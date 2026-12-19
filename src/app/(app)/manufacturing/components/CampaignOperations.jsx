@@ -16,7 +16,7 @@ import { formatDisplayName } from '@/utils/displayName.mjs';
 import useAuthz from '@/hooks/useAuthz';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import CampaignOutputReceipt from './CampaignOutputReceipt';
-import { formatDateTime } from '../lib/formatters';
+import { formatDateTime } from '@/utils/date.mjs';
 import { mixingDateTime, mixingMaterialName } from '../lib/mixing';
 import {
   getCampaignOperations,

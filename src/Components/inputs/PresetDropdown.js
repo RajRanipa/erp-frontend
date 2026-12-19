@@ -1,4 +1,5 @@
 'use client';
+import DateTimeField from './DateTimeField';
 import React, { useRef, useEffect, useState } from 'react';
 import { cn } from '../../utils/cn';
 import { downArrow, upArrow } from '@/utils/SVG';
@@ -109,8 +110,10 @@ const PresetDropdown = ({
 
       {/* Conditionally render Date Input OR Text Input based on selection */}
       {selectedPreset === 'today' ? (
-        <input
+        <DateTimeField
           type="date"
+          aria-label="Specific date"
+          displayClassName="left-10"
           value={specificDate || ''}
           onChange={(e) => onSpecificDateChange(e.target.value)}
           className={cn(baseInputClass, stateClass, className)}

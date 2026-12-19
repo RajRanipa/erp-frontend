@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
@@ -417,7 +418,7 @@ export default function InventoryOperationsPage() {
         <div>
           <div className="font-mono text-xs">{row.recordId}</div>
           <div className="text-xs text-secondary-text">
-            {new Date(row.at).toLocaleString('en-IN')} · Scale {row.scaleNo}
+            {formatDateTime(row.at)} · Scale {row.scaleNo}
           </div>
         </div>
       ),
@@ -461,7 +462,7 @@ export default function InventoryOperationsPage() {
             <div className="text-xs text-secondary-text">
               Attempts: {row.inventoryRecovery.attempts}
               {row.inventoryRecovery.nextAttemptAt && !row.inventoryRecovery.reviewRequired
-                ? ` · Next retry: ${new Date(row.inventoryRecovery.nextAttemptAt).toLocaleString('en-IN')}` : ''}
+                ? ` · Next retry: ${formatDateTime(row.inventoryRecovery.nextAttemptAt)}` : ''}
             </div>
           )}
         </div>

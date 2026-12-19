@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
 import { cn } from '../../utils/cn';
+import DateTimeField from './DateTimeField';
 
 const RangePicker = ({
   rangeValue, onRangeChange, error, className, placeholder,
@@ -23,8 +24,9 @@ const RangePicker = ({
 
   return (
     <div className={cn("flex items-center gap-2 w-full", className)}>
-      <input
+      <DateTimeField
         type="date"
+        aria-label="Start date"
         value={rangeValue?.start || ''}
         onChange={(e) => onRangeChange({ ...rangeValue, start: e.target.value })}
         className={cn(baseInputClass, stateClass)}
@@ -33,8 +35,9 @@ const RangePicker = ({
 
       <span className="text-white-400 text-sm font-medium">to</span>
 
-      <input
+      <DateTimeField
         type="date"
+        aria-label="End date"
         value={rangeValue?.end || ''}
         onChange={(e) => onRangeChange({ ...rangeValue, end: e.target.value })}
         className={cn(baseInputClass, stateClass)}

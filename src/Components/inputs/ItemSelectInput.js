@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
 import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
 import { formatDisplayName } from '@/utils/displayName.mjs';
+import { formatDate } from '@/utils/date.mjs';
 import AdaptiveSelectInput from './AdaptiveSelectInput';
 
 const EMPTY_ITEMS = [];
@@ -12,7 +13,9 @@ const CAPABILITIES = ['inventory', 'purchasable', 'manufacturable', 'consumable'
 const GRADE_CODES = ['classification_temperature', 'chemical_grade', 'grade', 'chopping_grade'];
 const DIMENSION_CODES = ['length', 'width', 'thickness'];
 const SPECIFICATION_CODES = new Set([...GRADE_CODES, ...DIMENSION_CODES, 'density', 'particle_size']);
-const displayAttribute = attribute => attribute?.displayValue || attribute?.normalizedValue || attribute?.valueString || (attribute?.valueNumber ?? '');
+const displayAttribute = attribute => attribute?.valueDate
+  ? formatDate(attribute.valueDate, '')
+  : attribute?.displayValue || attribute?.normalizedValue || attribute?.valueString || (attribute?.valueNumber ?? '');
 const itemUnit = item => item.baseUom || item.UOM || item.uom;
 
 function attributeText(attribute, fallbackUnit) {

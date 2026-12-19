@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import Table from '@/Components/layout/Table';
 import { mapDimension, mapPacking, mapTemperature } from '@/utils/FGP';
 import { formatDisplayName } from '@/utils/displayName.mjs';
+import { formatTime } from '@/utils/date.mjs';
 import { useHighlight } from '@/hooks/useHighlight';
 
 /**
@@ -68,23 +69,6 @@ export default function ProductionTableSpecific({
       return true;
     });
   }, [rows, q, pt, st]);
-
-  const formatTimeIST = (dateValue) => {
-    if (!dateValue) return "-";
-
-    const date = new Date(dateValue);
-
-    if (Number.isNaN(date.getTime())) {
-      return "-";
-    }
-
-    return new Intl.DateTimeFormat("en-IN", {
-      timeZone: "Asia/Kolkata",
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    }).format(date);
-  };
 
   const columns = useMemo(
     () => [
@@ -177,7 +161,7 @@ export default function ProductionTableSpecific({
         header: 'Time',
         sortable: true,
         align: 'right',
-        render: (r) => `${formatTimeIST(r.at)}`,
+        render: (r) => formatTime(r.at),
       },
     ],
     []

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '@/utils/date.mjs';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
@@ -15,7 +16,6 @@ import {
 import {
   money,
   procurementApi,
-  shortDate,
   supplierName,
 } from './lib/procurementApi';
 
@@ -150,7 +150,7 @@ export default function ProcurementOverviewPage() {
                         </Link>
                       </td>
                       <td className="max-w-64 truncate px-4 py-3">{supplierName(order)}</td>
-                      <td className="px-4 py-3 text-secondary-text/70">{shortDate(order.orderDate)}</td>
+                      <td className="px-4 py-3 text-secondary-text/70">{formatDate(order.orderDate)}</td>
                       <td className="px-4 py-3 text-right font-medium">
                         {money(order.totals?.grandTotal, order.currency)}
                       </td>

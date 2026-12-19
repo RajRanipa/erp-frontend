@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 
@@ -19,12 +20,6 @@ const statusOptions = [
   { value: 'suspended', label: 'Suspended members' },
   { value: 'disabled', label: 'Disabled members' },
 ];
-
-function formatDate(value) {
-  if (!value) return 'Never';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Never' : date.toLocaleString();
-}
 
 export default function ManageUsersPage() {
   const { can, isOwner } = useAuthz();
@@ -172,7 +167,7 @@ export default function ManageUsersPage() {
     {
       key: 'lastSeenAt',
       header: 'Last active',
-      render: (member) => <span className="text-sm text-white-500">{formatDate(member.lastSeenAt)}</span>,
+      render: (member) => <span className="text-sm text-white-500">{formatDateTime(member.lastSeenAt, 'Never')}</span>,
     },
     {
       key: 'actions',

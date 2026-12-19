@@ -1,4 +1,5 @@
 'use client';
+import { formatDateTime } from '@/utils/date.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -11,12 +12,6 @@ import { axiosInstance, clearAccessTokenTimer } from '@/lib/axiosInstance';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 
 const TABS = ['Profile', 'Security', 'Sessions', 'Preferences'];
-
-function formatDate(value) {
-  if (!value) return 'Unknown';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Unknown' : date.toLocaleString();
-}
 
 export default function MyAccount() {
   const userContext = useUser();
@@ -338,7 +333,7 @@ export default function MyAccount() {
                       {session.current && <span className="ml-2 text-xs text-emerald-400">Current session</span>}
                     </div>
                     <div className="text-xs text-white-500">
-                      {session.ip || 'Unknown IP'} · Started {formatDate(session.createdAt)} · Expires {formatDate(session.expiresAt)}
+                      {session.ip || 'Unknown IP'} · Started {formatDateTime(session.createdAt, 'Unknown')} · Expires {formatDateTime(session.expiresAt, 'Unknown')}
                     </div>
                   </div>
                   <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => revokeSession(session)}>

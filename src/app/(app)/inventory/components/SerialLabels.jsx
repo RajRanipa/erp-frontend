@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 
 import SerialBarcode from './SerialBarcode';
@@ -44,7 +45,7 @@ export default function SerialLabels({ serials = [], onClose }) {
               <p className="truncate">{formatDisplayName(serial.traceSnapshot?.productName)}</p>
               <p>SKU: {serial.traceSnapshot?.sku}</p>
               <p>Weight: {serial.catchQuantity ?? '—'} {serial.catchUom || ''}</p>
-              <p>Made: {serial.manufacturedAt ? new Date(serial.manufacturedAt).toLocaleString() : 'Not recorded'}</p>
+              <p>Made: {formatDateTime(serial.manufacturedAt, 'Not recorded')}</p>
             </div>
             <SerialBarcode serialNo={serial.serialNo} />
             <p className="font-mono text-base font-bold tracking-wider">{serial.serialNo}</p>

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 
@@ -195,7 +196,7 @@ export default function InventoryControlPage() {
     {
       key: 'effectiveAt',
       header: 'Date',
-      render: row => new Date(row.effectiveAt).toLocaleString('en-IN'),
+      render: row => formatDateTime(row.effectiveAt),
     },
     {
       key: 'reference',

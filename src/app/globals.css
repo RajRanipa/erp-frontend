@@ -249,6 +249,14 @@ button:hover:not([disabled]),
   text-transform: inherit;
 }
 
+.date-time-field:not(:focus) {
+  color: transparent;
+}
+
+.date-time-field:not(:focus)::-webkit-datetime-edit {
+  opacity: 0;
+}
+
 .inputHighlight{
   background: #000000;
   color: #fff;

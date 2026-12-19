@@ -1,14 +1,16 @@
 'use client';
 
+import { formatDate } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubmitButton from '@/Components/buttons/SubmitButton';
+import DateTimeField from '@/Components/inputs/DateTimeField';
 import { Toast } from '@/Components/toast';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
 import { ErrorBanner, Field, PageTitle, inputClass } from './ProcurementUI';
-import { procurementApi, shortDate, supplierName, warehouseName } from '../lib/procurementApi';
+import { procurementApi, supplierName, warehouseName } from '../lib/procurementApi';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -181,13 +183,13 @@ export default function PurchaseReturnForm({ returnId = null }) {
             <option value="">Select GRN</option>
             {receipts.map(receipt => (
               <option key={receipt._id} value={receipt._id}>
-                {receipt.grnNumber} · {supplierName(receipt)} · {shortDate(receipt.receivedAt)}
+                {receipt.grnNumber} · {supplierName(receipt)} · {formatDate(receipt.receivedAt)}
               </option>
             ))}
           </select>
         </Field>
         <Field label="Return date" required>
-          <input type="date" className={inputClass} value={form.returnDate} onChange={event => updateField('returnDate', event.target.value)} />
+          <DateTimeField className={inputClass} value={form.returnDate} onChange={event => updateField('returnDate', event.target.value)} />
         </Field>
         <Field label="Supplier credit note">
           <input className={inputClass} value={form.supplierCreditNoteNo} onChange={event => updateField('supplierCreditNoteNo', event.target.value)} />

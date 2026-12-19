@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { cn } from '../../utils/cn';
 import { eyeHideIcon, eyeShowIcon } from '@/utils/SVG';
+import DateTimeField, { isDateTimeField } from './DateTimeField';
 
 const CustomInput = ({
   label,
@@ -60,6 +61,8 @@ const CustomInput = ({
   };
 
   const effectiveType = (type === 'password' && showPassword) ? 'text' : type;
+  const hasDateTime = isDateTimeField(effectiveType);
+  const Input = hasDateTime ? DateTimeField : 'input';
 
   return (
     <div className={cn('relative mb-5 w-full', parent_className)}>
@@ -78,7 +81,8 @@ const CustomInput = ({
             {icon}
           </div>
         )}
-        <input
+        <Input
+          {...(hasDateTime && icon ? { displayClassName: 'left-10' } : {})}
           type={effectiveType}
           name={name}
           id={id ? id : name}

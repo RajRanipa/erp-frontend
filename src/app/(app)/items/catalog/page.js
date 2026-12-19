@@ -6,7 +6,10 @@ import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import Table from '@/Components/layout/Table';
 import { Toast } from '@/Components/toast';
+import { formatDate } from '@/utils/date.mjs';
 import { apiErrorMessage, itemMasterApi } from './itemMasterApi';
+
+const displayAttribute = ({ displayValue }) => formatDate(String(displayValue ?? ''), displayValue ?? '');
 
 const statusOptions = [
   'draft',
@@ -111,7 +114,7 @@ export default function ItemMasterCatalogPage() {
       const family = (row.familyId?.name || '').toLowerCase();
       const itemClass = (row.itemClassId?.name || '').toLowerCase();
       const specifications = (row.attributes || [])
-        .map(attr => attr.displayValue || '')
+        .map(attribute => [attribute.displayValue, displayAttribute(attribute)].join(' '))
         .join(' ')
         .toLowerCase();
 
@@ -153,7 +156,7 @@ export default function ItemMasterCatalogPage() {
       header: 'Specification',
       render: row => (
         <span className="text-secondary-text">
-          {(row.attributes || []).map(attribute => attribute.displayValue).join(' · ') || '—'}
+          {(row.attributes || []).map(displayAttribute).join(' · ') || '—'}
         </span>
       ),
     },

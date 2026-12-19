@@ -1,19 +1,9 @@
 // src/app/(app)/users/components/PendingInvites.jsx
 'use client';
+import { formatDateTime } from '@/utils/date.mjs';
 import React, { useMemo } from 'react';
 import Table from '@/Components/layout/Table';
 import SubmitButton from '@/Components/buttons/SubmitButton';
-
-function formatDateTime(v) {
-  if (!v) return '—';
-  try {
-    const d = new Date(v);
-    if (Number.isNaN(d.getTime())) return '—';
-    return d.toLocaleString();
-  } catch {
-    return '—';
-  }
-}
 
 function actionButtons(row, { onResend, onRevoke, canResend, canRevoke }, actionId) {
   const status = row?.status;

@@ -4,9 +4,10 @@
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import React, { useEffect, useMemo, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
+import { formatDateTime } from '@/utils/date.mjs';
 
 /**
- * Step4Currency — localization settings: currency, timezone, (optional) date format & fiscal year start.
+ * Step4Currency — localization settings: currency, timezone, and optional fiscal year start.
  *
  * Props (WizardShell contract):
  * - values: full company object
@@ -19,7 +20,6 @@ export default function Step4Currency({ values = {}, saving, onValidityChange, o
   const initial = useMemo(() => ({
     currency: 'INR',
     timezone: 'Asia/Kolkata',
-    dateFormat: 'DD/MM/YYYY',
     fiscalYearStart: 'April',
   }), []);
 
@@ -30,11 +30,6 @@ export default function Step4Currency({ values = {}, saving, onValidityChange, o
   // --- Memoized options ---
   const currencyOptions = useMemo(
     () => ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'CNY'].map(v => ({ value: v, label: v })),
-    []
-  );
-
-  const dateFormatOptions = useMemo(
-    () => ['DD/MM/YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD'].map(v => ({ value: v, label: v })),
     []
   );
 
@@ -55,7 +50,6 @@ export default function Step4Currency({ values = {}, saving, onValidityChange, o
       ...prev,
       currency: values.currency || prev.currency,
       timezone: values.timezone || prev.timezone,
-      dateFormat: values.dateFormat || prev.dateFormat,
       fiscalYearStart: values.fiscalYearStart || prev.fiscalYearStart,
     }));
     setInitialized(true);
@@ -95,7 +89,6 @@ export default function Step4Currency({ values = {}, saving, onValidityChange, o
     const dirty = (
       (loc.currency || '') !== (v.currency || '') ||
       (loc.timezone || '') !== (v.timezone || '') ||
-      (loc.dateFormat || '') !== (v.dateFormat || '') ||
       (loc.fiscalYearStart || '') !== (v.fiscalYearStart || '')
     );
     onDirtyChange?.(dirty);
@@ -103,7 +96,6 @@ export default function Step4Currency({ values = {}, saving, onValidityChange, o
     onPartialChange?.({
       currency: curr,
       timezone: tz,
-      dateFormat: (loc.dateFormat || '').trim(),
       fiscalYearStart: (loc.fiscalYearStart || '').trim(),
       setupProgress: { localization: true },
     });
@@ -138,14 +130,10 @@ export default function Step4Currency({ values = {}, saving, onValidityChange, o
             />
           </div>
 
-          <AdaptiveSelectInput force
-            label="Date Format (optional)"
-            options={dateFormatOptions}
-            value={loc.dateFormat}
-            onChange={(val) => handleChange('dateFormat', val)}
-            disabled={safeSaving}
-            placeholder="e.g., DD/MM/YYYY or MM/DD/YYYY or YYYY-MM-DD"
-          />
+          <div>
+            <p className="text-sm font-medium text-primary-text">ERP date and time display</p>
+            <p className="text-sm text-secondary-text">{formatDateTime('2026-02-01T23:22:03')} IST</p>
+          </div>
 
           <AdaptiveSelectInput force
             label="Fiscal Year Start (optional)"

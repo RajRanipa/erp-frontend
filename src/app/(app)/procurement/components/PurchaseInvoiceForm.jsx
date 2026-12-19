@@ -5,6 +5,7 @@ import { formatDisplayName } from '@/utils/displayName.mjs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubmitButton from '@/Components/buttons/SubmitButton';
+import DateTimeField from '@/Components/inputs/DateTimeField';
 import { Toast } from '@/Components/toast';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
 import { ErrorBanner, Field, PageTitle, inputClass } from './ProcurementUI';
@@ -207,10 +208,10 @@ export default function PurchaseInvoiceForm({ invoiceId = null }) {
           <input className={inputClass} value={form.supplierInvoiceNumber} onChange={event => updateField('supplierInvoiceNumber', event.target.value.toUpperCase())} />
         </Field>
         <Field label="Invoice date" required>
-          <input type="date" className={inputClass} value={form.invoiceDate} onChange={event => updateField('invoiceDate', event.target.value)} />
+          <DateTimeField className={inputClass} value={form.invoiceDate} onChange={event => updateField('invoiceDate', event.target.value)} />
         </Field>
         <Field label="Due date">
-          <input type="date" min={form.invoiceDate} className={inputClass} value={form.dueDate} onChange={event => updateField('dueDate', event.target.value)} />
+          <DateTimeField min={form.invoiceDate} className={inputClass} value={form.dueDate} onChange={event => updateField('dueDate', event.target.value)} />
         </Field>
         <div className="rounded-lg bg-primary p-3 text-sm lg:col-span-2">
           <p className="text-xs uppercase text-primary-text/55">Supplier</p>

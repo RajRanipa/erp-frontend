@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate, formatDateTime } from '@/utils/date.mjs';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -14,7 +15,6 @@ import { ErrorBanner, PageTitle, inputClass } from './ProcurementUI';
 import {
   money,
   procurementApi,
-  shortDate,
   supplierName,
   warehouseName,
 } from '../lib/procurementApi';
@@ -342,7 +342,7 @@ export default function DocumentDetail({ kind, id }) {
       <PageTitle
         eyebrow={config.title}
         title={documentNumber}
-        description={`${supplierName(document)} · ${shortDate(config.date(document))}`}
+        description={`${supplierName(document)} · ${formatDate(config.date(document))}`}
         action={<ProcurementStatusBadge value={document.status} />}
       />
       <ErrorBanner message={error} />
@@ -361,7 +361,7 @@ export default function DocumentDetail({ kind, id }) {
             {isInvoice ? document.supplierInvoiceNumber : warehouseName(document)}
           </p>
           <p className="text-xs text-secondary-text/55">
-            {kind === 'orders' ? `Expected ${shortDate(document.expectedDeliveryDate)}` : ''}
+            {kind === 'orders' ? `Expected ${formatDate(document.expectedDeliveryDate)}` : ''}
           </p>
         </div>
         <div className="rounded-xl border border-white-100 bg-gradient-to-br from-secondary/90 to-secondary/20 p-4">
@@ -525,7 +525,7 @@ export default function DocumentDetail({ kind, id }) {
                 <div className="min-w-0">
                   <p className="font-medium">{entry.action?.replaceAll('_', ' ')}</p>
                   <p className="text-xs text-secondary-text/55">
-                    {new Date(entry.at).toLocaleString('en-IN')}
+                    {formatDateTime(entry.at)}
                     {entry.by?.fullName ? ` · ${formatDisplayName(entry.by.fullName)}` : ''}
                   </p>
                   {entry.note && <p className="mt-1 text-secondary-text/75">{entry.note}</p>}

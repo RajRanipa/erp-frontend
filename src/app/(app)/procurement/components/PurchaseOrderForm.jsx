@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SubmitButton from '@/Components/buttons/SubmitButton';
+import DateTimeField from '@/Components/inputs/DateTimeField';
 import { Toast } from '@/Components/toast';
 import useAuthz from '@/hooks/useAuthz';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
@@ -249,16 +250,14 @@ export default function PurchaseOrderForm({ orderId = null }) {
           </select>
         </Field>
         <Field label="Order date" required>
-          <input
-            type="date"
+          <DateTimeField
             className={inputClass}
             value={form.orderDate}
             onChange={event => updateField('orderDate', event.target.value)}
           />
         </Field>
         <Field label="Expected delivery">
-          <input
-            type="date"
+          <DateTimeField
             className={inputClass}
             min={form.orderDate}
             value={form.expectedDeliveryDate}

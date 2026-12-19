@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate } from '@/utils/date.mjs';
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -21,7 +22,6 @@ const movementTypes = [
   { value: 'QUALITY_CHANGE', label: 'Quality changes' },
 ];
 const quantity = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 6 });
-const istDate = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' });
 const words = value => formatDisplayName(String(value || '').toLowerCase().replaceAll('_', ' '));
 
 function MovementDetails({ movement, expanded }) {
@@ -88,7 +88,7 @@ function Movements() {
         <p className="text-xs text-secondary-text">{[words(row.type), words(row.referenceType)].filter(Boolean).join(' · ')}</p>
       </>
     ) },
-    { key: 'effectiveAt', header: 'Date (IST)', render: row => row.effectiveAt ? istDate.format(new Date(row.effectiveAt)) : '—' },
+    { key: 'effectiveAt', header: 'Date (IST)', render: row => formatDate(row.effectiveAt) },
     { key: 'entries', header: 'Stock changes', render: row => <MovementDetails movement={row} expanded={Boolean(transactionId)} /> },
   ];
 

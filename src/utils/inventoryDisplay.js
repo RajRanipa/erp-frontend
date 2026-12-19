@@ -1,3 +1,5 @@
+import { formatDate } from './date';
+
 const quantityFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 3,
 });
@@ -23,9 +25,8 @@ const ATTRIBUTE_ORDER = [
 ];
 
 const attributeValue = attribute => {
-  const value = String(
-    attribute?.displayValue ?? attribute?.normalizedValue ?? '',
-  ).trim();
+  const rawValue = String(attribute?.displayValue ?? attribute?.normalizedValue ?? '').trim();
+  const value = formatDate(attribute?.valueDate ?? rawValue, rawValue);
   const unit = String(attribute?.unit || '').trim();
   if (!value || !unit) return value;
   const normalizedValue = value.toLocaleLowerCase();

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 
 import React, { useMemo, useState } from 'react';
@@ -335,7 +336,7 @@ export default function PartyViewPage() {
           <Field label="Updated by" value={formatDisplayName(party.updatedBy?.fullName)} />
           <Field
             label="Updated at"
-            value={party.updatedAt ? new Date(party.updatedAt).toLocaleString() : ''}
+            value={formatDateTime(party.updatedAt, '')}
           />
           <Field label="Notes" value={party.notes} />
         </div>

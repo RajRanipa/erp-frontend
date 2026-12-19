@@ -6,7 +6,8 @@ import useAuthz from '@/hooks/useAuthz';
 import Link from 'next/link';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import CampaignStatusBadge from '../components/CampaignStatusBadge';
-import { formatDate, formatDateTime, formatWeight } from '../lib/formatters';
+import { formatDate, formatDateTime } from '@/utils/date.mjs';
+import { formatWeight } from '../lib/formatters';
 import { deleteCampaign, getCampaignOverview } from '../lib/manufacturingApi';
 
 const STATUS_OPTIONS = [

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatDate, formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 
 import { useEffect, useState } from 'react';
@@ -7,7 +8,8 @@ import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
 import SerialBarcode from '../../components/SerialBarcode';
 
 const specificationValue = specification => {
-  const value = String(specification?.value ?? '').trim();
+  const rawValue = String(specification?.value ?? '').trim();
+  const value = formatDate(rawValue, rawValue);
   const unit = String(specification?.unit ?? '').trim();
   if (!unit) return value;
   const comparable = input => input.toLocaleLowerCase().replace(/\s+/g, '');
@@ -78,7 +80,7 @@ export default function InventorySerialDetailsPage({ params }) {
                   ['Manufacturer', trace.manufacturerName],
                   ['Campaign', trace.campaignName || 'Not recorded'],
                   ['Production lot', trace.lotNo],
-                  ['Manufactured at', trace.manufacturedAt ? new Date(trace.manufacturedAt).toLocaleString() : 'Not recorded'],
+                  ['Manufactured at', formatDateTime(trace.manufacturedAt, 'Not recorded')],
                   ['Weight', trace.weight == null ? 'Not recorded' : `${trace.weight} ${trace.weightUom || ''}`],
                   ['Quality', trace.qualityStatus],
                 ].map(([label, value]) => (

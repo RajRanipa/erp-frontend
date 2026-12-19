@@ -12,7 +12,7 @@ import SelectInput from '@/Components/inputs/SelectInput';
 import TextArea from '@/Components/inputs/TextArea';
 import { getApiErrorMessage } from '@/lib/axiosInstance';
 import { getMixingWarehouses, recordMixingBatch, searchMixingItems } from '../lib/manufacturingApi';
-import { formatDateTime } from '../lib/formatters';
+import { formatDateTime } from '@/utils/date.mjs';
 import { factoryDateTime, MIXING_GRADES, mixingWeight, operationDateError, operationRequestKey } from '../lib/mixing';
 
 const materialRow = key => ({ key, item: null, weightKg: '' });

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
 import TextArea from '@/Components/inputs/TextArea';
 import DateInput from '@/Components/inputs/DateInput';
+import { todayInIndia } from '../lib/formatters';
 
 const statusOptions = [
     { value: 'PLANNED', label: 'Planned' },
@@ -11,14 +12,10 @@ const statusOptions = [
     { value: 'COMPLETED', label: 'Completed' },
 ];
 
-function normalizeDate(d) {
-    if (!d) return '';
-    const x = new Date(d);
-    if (Number.isNaN(x.getTime())) return '';
-    // Convert to "YYYY-MM-DD" using LOCAL date, not UTC (fixes off-by-one in IST)
-    const tzOffset = x.getTimezoneOffset(); // minutes
-    const local = new Date(x.getTime() - tzOffset * 60 * 1000);
-    return local.toISOString().slice(0, 10);
+function normalizeDate(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : date.toISOString().slice(0, 10);
 }
 
 export default function CampaignForm({
@@ -53,39 +50,35 @@ export default function CampaignForm({
 
     const validate = (values) => {
         const e = {};
-        const today = new Date(); today.setHours(0, 0, 0, 0);
-        const s = values.startDate ? new Date(values.startDate) : null;
-        const ed = values.endDate ? new Date(values.endDate) : null;
+        const today = todayInIndia();
+        const { startDate, endDate } = values;
 
         // requireds
         if (!values.name?.trim()) e.name = 'Name is required';
         if (!values.status) e.status = 'Status is required';
-        if (!s) e.startDate = 'Start Date is required';
-        if (values.status === 'COMPLETED' && !ed) e.endDate = 'End Date is required for a completed campaign';
-        if (s && ed && ed.getTime() < s.getTime()) e.endDate = 'End Date cannot be before Start Date';
+        if (!startDate) e.startDate = 'Start Date is required';
+        if (values.status === 'COMPLETED' && !endDate) e.endDate = 'End Date is required for a completed campaign';
+        if (startDate && endDate && endDate < startDate) e.endDate = 'End Date cannot be before Start Date';
 
         const status = values.status; // proposed status in form
 
         const isCreate = mode === 'create';
 
-        const isPast = (d) => d && d.setHours(0, 0, 0, 0) < today.getTime();
-        const isFuture = (d) => d && d.setHours(0, 0, 0, 0) > today.getTime();
-
         // Rules by status & mode
-        if (!e.startDate && s) {
+        if (!e.startDate && startDate) {
             if (isCreate) {
                 // Create always PLANNED in our policy
-                if (isPast(s)) e.startDate = 'Start Date cannot be in the past';
+                if (startDate < today) e.startDate = 'Start Date cannot be in the past';
             } else {
                 // EDIT
                 if (status === 'PLANNED') {
-                    if (isPast(s)) e.startDate = 'Start Date cannot be in the past for PLANNED';
+                    if (startDate < today) e.startDate = 'Start Date cannot be in the past for PLANNED';
                 }
                 if (status === 'RUNNING') {
-                    if (isFuture(s)) e.startDate = 'Running campaign cannot start in the future';
+                    if (startDate > today) e.startDate = 'Running campaign cannot start in the future';
                 }
                 if (status === 'COMPLETED') {
-                    if (isFuture(s)) e.startDate = 'Completed campaign cannot have a future start date';
+                    if (startDate > today) e.startDate = 'Completed campaign cannot have a future start date';
                 }
             }
         }
