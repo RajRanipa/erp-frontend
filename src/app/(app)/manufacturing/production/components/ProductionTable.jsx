@@ -40,7 +40,8 @@ export default function ProductionTable({
       const denStr = item?.density
         ? `${item.density?.value ?? ''} ${item.density?.unit ?? ''}`
         : '';
-      const dimStr = item?.dimension ? mapDimension(item.dimension) : '';
+      const dimension = r.dimension || item.dimension;
+      const dimStr = dimension ? mapDimension(dimension) : '';
       const pack = item?.packing || {};
       const packStr = [
         pack?.name,
@@ -168,7 +169,7 @@ export default function ProductionTable({
         <Table
           columns={columns}
           data={filteredRows}
-          rowKey={(r) => `${r.item?._id || 'unmapped'}-${r.statusOk}-${r.temperatureValue}-${r.densityValue}-${r.sizeCode}`}
+          rowKey={(r) => r._id || r.recordId}
           virtualization={filteredRows.length > 200}
           loading={loading}
           tableRef={stockTabelRef}

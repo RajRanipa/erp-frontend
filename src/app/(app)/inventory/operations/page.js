@@ -2,6 +2,7 @@
 
 import { formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
+import { mapDimension } from '@/utils/FGP';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 
@@ -430,7 +431,10 @@ export default function InventoryOperationsPage() {
         <div className="text-sm">
           <div>{formatDisplayName(row.itemId?.name) || `Gateway product ${row.productCode}`}</div>
           <div className="text-xs text-secondary-text">
-            {row.temperatureValue} °C · {row.densityValue} kg/m³ · Size code {row.sizeCode}
+            {row.temperatureValue} °C · {row.densityValue} kg/m³
+            {row.dimensions
+              ? ` · ${mapDimension({ ...row.dimensions, unit: 'mm' })}`
+              : row.sizeCode > 0 ? ` · Size code ${row.sizeCode}` : ''}
           </div>
         </div>
       ),
