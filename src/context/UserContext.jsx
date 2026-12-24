@@ -42,6 +42,7 @@ const getInitialState = () => {
 export const UserProvider = ({ children }) => {
   // 2. Initialize with the default state on both server and client
   const [userState, setUserState] = useState(defaultUserState);
+  const [sessionVerified, setSessionVerified] = useState(false);
   const [permissionsNeedsRefresh, setPermissionsNeedsRefresh] = useState(false);
   
   // 3. Add a state to track if we're mounted on the client
@@ -82,7 +83,12 @@ export const UserProvider = ({ children }) => {
   const setUserContext = useCallback((updates) => {
     setUserState(s => ({ ...s, ...updates }));
   }, []);
+  const setSessionUser = useCallback((user) => {
+    setUserContext(user);
+    setSessionVerified(true);
+  }, [setUserContext]);
   const clearUserContext = useCallback(() => {
+    setSessionVerified(false);
     setUserState(defaultUserState);
     if (typeof window !== 'undefined') {
       try {
@@ -147,6 +153,8 @@ export const UserProvider = ({ children }) => {
 
   const value = {
     ...userState,
+    sessionVerified,
+    setSessionUser,
     userName: formatDisplayName(userState.userName) || null,
     permissionsNeedsRefresh,
     setUserId,

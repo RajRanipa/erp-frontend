@@ -16,6 +16,7 @@ import useAuthz from '@/hooks/useAuthz';
 import DeleteButton from '@/Components/buttons/DeleteButton';
 
 const MIN_COMPONENT_QUANTITY = 0.000001;
+const BOM_OUTPUT_STATUSES = ['approved', 'active', 'blocked'];
 const COMPONENT_STAGES = [
   { value: 'RELEASE', label: 'Batch release' },
   { value: 'PACKING', label: 'Packing' },
@@ -77,7 +78,7 @@ function componentError(row) {
 
 export default function ItemBoms({ item = null }) {
   const { can } = useAuthz();
-  const editableOutput = !item || item.status === 'active';
+  const editableOutput = !item || BOM_OUTPUT_STATUSES.includes(item.status);
   const [boms, setBoms] = useState([]);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -218,14 +219,14 @@ export default function ItemBoms({ item = null }) {
     {
       key: 'action',
       header: 'Action',
-      render: row => (
+      render: row => BOM_OUTPUT_STATUSES.includes((item || row.outputItemId)?.status) && (
         <div className="flex flex-wrap gap-2">
-          {editableOutput && row.outputItemId?._id && can('production:create') && (
+          {row.outputItemId?._id && can('production:create') && (
             <button type="button" className="btn-border" disabled={Boolean(activating)} onClick={() => openForm(row)}>
               {row.draft ? 'Edit draft' : 'New revision'}
             </button>
           )}
-          {editableOutput && row.draft && can('production:update') && (
+          {row.draft && can('production:update') && (
             <button type="button" className="btn-border" disabled={Boolean(activating)} onClick={() => activate(row.draft._id)}>
               {activating === row.draft._id ? 'Activating…' : 'Activate draft'}
             </button>
@@ -249,10 +250,10 @@ export default function ItemBoms({ item = null }) {
         ) : null}
       </div>
       {loadError && <StatusNotice severity="error">{loadError} <button type="button" className="ml-2 underline" onClick={load}>Retry</button></StatusNotice>}
-      {item && !loading && !loadError && !editor && !boms.some(group => group.active) && (
+      {item && item.status !== 'archived' && !loading && !loadError && !editor && !boms.some(group => group.active) && (
         <StatusNotice>{editableOutput
-          ? 'This item needs an active BOM for production. Create a draft or activate its existing draft.'
-          : 'Activate this item in Item details before setting up its BOM.'}</StatusNotice>
+          ? 'Create a draft BOM or activate the existing draft here.'
+          : 'Approve this item in Item details before setting up its BOM.'}</StatusNotice>
       )}
       {can('production:create') && editor && (
       <form onSubmit={submit} className="space-y-5 rounded-xl border border-white-100 p-5 flex flex-col gap-3">
@@ -266,7 +267,7 @@ export default function ItemBoms({ item = null }) {
             placeholder="Search manufacturable items"
             value={form.outputItemId}
             onChange={event => set('outputItemId', event.target.value)}
-            filters={{ manufacturable: true }}
+            filters={{ manufacturable: true, status: BOM_OUTPUT_STATUSES.join(',') }}
             onItemChange={setOutputItem}
             selectedItem={selectedOutput}
             disabled={Boolean(item || editor._id)}

@@ -4,14 +4,41 @@
 import React, { useEffect, useState } from "react";
 import Topbar from "@/Components/layout/Topbar";
 import Sidebar from "@/Components/layout/Sidebar";
+import Loading from "@/Components/Loading";
+import StatusNotice from "@/Components/StatusNotice";
+import { useUser } from "@/context/UserContext";
 import { startAccessTokenTimer } from "@/lib/axiosInstance";
+import { loadSessionUser } from "@/utils/checkAuth";
 
 export default function AppLayout({ children }) {
     const [open, setOpen] = useState(false);
+    const { sessionVerified, setSessionUser } = useUser();
+    const [sessionError, setSessionError] = useState(false);
 
     useEffect(() => {
         startAccessTokenTimer();
     }, []);
+
+    useEffect(() => {
+        if (sessionVerified || sessionError) return;
+        const controller = new AbortController();
+        loadSessionUser(controller.signal)
+            .then(user => {
+                if (!controller.signal.aborted) setSessionUser(user);
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) setSessionError(true);
+            });
+        return () => controller.abort();
+    }, [sessionVerified, sessionError, setSessionUser]);
+
+    if (sessionError) return (
+        <StatusNotice severity="error">
+            Unable to load your account.{' '}
+            <button type="button" className="underline" onClick={() => setSessionError(false)}>Retry</button>
+        </StatusNotice>
+    );
+    if (!sessionVerified) return <Loading text="Loading your account…" />;
 
     return (
         <div className="flex flex-col h-[100dvh] min-h-[100dvh] overflow-hidden mobile-safe-bottom">

@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
 import { axiosInstance, setAccessTokenExpireAt } from '@/lib/axiosInstance';
-import { useUser } from '@/context/UserContext';
 import { useCheckAuth } from '@/utils/checkAuth';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import EmailVerify from '@/Components/email-verify/EmailVerify';
@@ -21,7 +20,6 @@ const LoginContent = () => {
   const [otpLoading, setOtpLoading] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [error, setError] = useState('');
-  const { setUserContext } = useUser();
   const { checkAuth } = useCheckAuth();
 
   // authMode: 'password' | 'otp'
@@ -77,7 +75,7 @@ const LoginContent = () => {
 
       if (res.data.status) {
         // Update global context with user info
-        checkAuth(setUserContext);
+        await checkAuth();
       }
     } catch (err) {
       console.error('Login error:', err);
@@ -121,7 +119,7 @@ const LoginContent = () => {
   const handleOtpLoginSuccess = (data) => {
     // Backend has already set cookies; just hydrate user context
     if (data?.accessTokenExpireAt) setAccessTokenExpireAt(data.accessTokenExpireAt);
-    checkAuth(setUserContext);
+    checkAuth();
   };
 
   const switchToMode = (mode) => {

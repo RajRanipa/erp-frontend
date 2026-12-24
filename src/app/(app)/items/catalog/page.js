@@ -4,12 +4,11 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
+import { catalogSpecificationLines, ItemSpecifications } from '@/Components/inputs/ItemSelectInput';
 import Table from '@/Components/layout/Table';
 import { Toast } from '@/Components/toast';
-import { formatDate } from '@/utils/date.mjs';
+import useAuthz from '@/hooks/useAuthz';
 import { apiErrorMessage, itemMasterApi } from './itemMasterApi';
-
-const displayAttribute = ({ displayValue }) => formatDate(String(displayValue ?? ''), displayValue ?? '');
 
 const statusOptions = [
   'draft',
@@ -59,7 +58,16 @@ const STATUS_STYLES = {
   },
 };
 
+const BOM_STATES = {
+  NONE: { label: 'No BOM', color: 'text-rose-800 dark:text-rose-300' },
+  DRAFT: { label: 'Draft BOM', color: 'text-amber-800 dark:text-amber-300' },
+  ACTIVE: { label: 'Active BOM', color: 'text-emerald-800 dark:text-emerald-300' },
+  OBSOLETE: { label: 'Obsolete BOM', color: 'text-slate-700 dark:text-slate-300' },
+};
+
 export default function ItemMasterCatalogPage() {
+  const { can } = useAuthz();
+  const canReadBoms = can('production:read');
   const [rows, setRows] = useState([]);
   const [setup, setSetup] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -76,26 +84,35 @@ export default function ItemMasterCatalogPage() {
   }, []);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let controller;
     async function load() {
-      setLoading(true);
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
       try {
         const response = await itemMasterApi.list({
           view: 'catalog',
+          includeBomStatus: canReadBoms || undefined,
           familyId: familyId || undefined,
           status: status || undefined,
           limit: 100,
-        }, { signal: controller.signal });
-        if (!controller.signal.aborted) setRows(response.data || []);
+        }, { signal });
+        if (!signal.aborted) setRows(response.data || []);
       } catch (error) {
-        if (!controller.signal.aborted) Toast.error(apiErrorMessage(error, 'Unable to load Item Master'));
+        if (!signal.aborted) Toast.error(apiErrorMessage(error, 'Unable to load Item Master'));
       } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     }
+    const refreshOnReturn = () => { if (!document.hidden) load(); };
+    setLoading(true);
     load();
-    return () => controller.abort();
-  }, [familyId, status]);
+    if (canReadBoms) document.addEventListener('visibilitychange', refreshOnReturn);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', refreshOnReturn);
+    };
+  }, [familyId, status, canReadBoms]);
 
   // 3. Filter data locally in memory
   const filteredRows = useMemo(() => {
@@ -103,6 +120,7 @@ export default function ItemMasterCatalogPage() {
     const keywords = search
       .trim()
       .toLowerCase()
+      .replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1 ')
       .split(/\s+/)
       .filter(Boolean);
 
@@ -113,8 +131,10 @@ export default function ItemMasterCatalogPage() {
       const name = (row.name || '').toLowerCase();
       const family = (row.familyId?.name || '').toLowerCase();
       const itemClass = (row.itemClassId?.name || '').toLowerCase();
-      const specifications = (row.attributes || [])
-        .map(attribute => [attribute.displayValue, displayAttribute(attribute)].join(' '))
+      const specifications = [
+        ...(row.attributes || []).map(attribute => attribute.displayValue),
+        ...catalogSpecificationLines(row),
+      ]
         .join(' ')
         .toLowerCase();
 
@@ -135,6 +155,8 @@ export default function ItemMasterCatalogPage() {
           className="text-blue-500 hover:underline"
           href={`/items/catalog/${row._id}`}
           prefetch={false}
+          target="_blank"
+          rel="noopener"
         >
           {row.sku}
         </Link>
@@ -154,11 +176,7 @@ export default function ItemMasterCatalogPage() {
     {
       key: 'specification',
       header: 'Specification',
-      render: row => (
-        <span className="text-secondary-text">
-          {(row.attributes || []).map(displayAttribute).join(' · ') || '—'}
-        </span>
-      ),
+      render: row => <ItemSpecifications item={row} dimensionsFirst />,
     },
     {
       key: 'uom',
@@ -167,7 +185,23 @@ export default function ItemMasterCatalogPage() {
         ? `${row.baseUom} / ${row.catchUom}`
         : row.baseUom,
     },
-
+    {
+      key: 'bomStatus',
+      header: 'BOM',
+      hidden: !canReadBoms,
+      render: row => {
+        if (!row.capabilities?.manufacturable) return '—';
+        const state = BOM_STATES[row.bomStatus === null ? 'NONE' : row.bomStatus];
+        if (!state) return 'Unavailable';
+        return (
+          <Link href={`/items/catalog/${row._id}?view=bom`} target="_blank" rel="noopener"
+            prefetch={false} className={`whitespace-nowrap font-medium underline underline-offset-2 ${state.color}`}
+            aria-label={`${state.label} for ${row.sku} (opens in a new tab)`}>
+            {state.label}
+          </Link>
+        );
+      },
+    },
     {
       key: 'status',
       header: 'Status',
@@ -192,7 +226,7 @@ export default function ItemMasterCatalogPage() {
     //     <span className="capitalize">{row.status.replaceAll('_', ' ')}</span>
     //   ),
     // },
-  ], []);
+  ], [canReadBoms]);
 
   return (
     <div className="space-y-5">

@@ -12,6 +12,7 @@ const idOf = item => String(item?._id ?? item?.value ?? '');
 const CAPABILITIES = ['inventory', 'purchasable', 'manufacturable', 'consumable', 'sellable'];
 const GRADE_CODES = ['classification_temperature', 'chemical_grade', 'grade', 'chopping_grade'];
 const DIMENSION_CODES = ['length', 'width', 'thickness'];
+const RATING_CODES = ['classification_temperature', 'density'];
 const SPECIFICATION_CODES = new Set([...GRADE_CODES, ...DIMENSION_CODES, 'density', 'particle_size']);
 const displayAttribute = attribute => attribute?.valueDate
   ? formatDate(attribute.valueDate, '')
@@ -24,17 +25,43 @@ function attributeText(attribute, fallbackUnit) {
   return value && unit && !value.toLowerCase().endsWith(unit.toLowerCase()) ? `${value} ${unit}` : value;
 }
 
+function dimensionText(byCode) {
+  const dimensions = DIMENSION_CODES.map(code => byCode.get(code))
+    .filter(attribute => displayAttribute(attribute) !== '')
+    .map(attribute => {
+      // Catalog rows contain only the formatted measurement, e.g. "7300 mm".
+      const text = String(displayAttribute(attribute)).trim();
+      const measurement = text.match(/^(\d+(?:\.\d+)?)\s*([^\d\s].*)?$/);
+      if (!measurement) return { value: text, unit: '' };
+      return { value: measurement[1], unit: measurement[2] || attribute.unit || 'mm' };
+    });
+  if (!dimensions.length) return '';
+  const unit = dimensions[0].unit;
+  if (dimensions.every(part => part.unit === unit)) {
+    return [dimensions.map(part => part.value).join(' × '), unit].filter(Boolean).join(' ');
+  }
+  return dimensions.map(part => [part.value, part.unit].filter(Boolean).join(' ')).join(' × ');
+}
+
+export function catalogSpecificationLines(item) {
+  const attributes = item.attributes || [];
+  const byCode = new Map(attributes.map(attribute => [attribute.code, attribute]));
+  const details = [
+    ...RATING_CODES.map(code => byCode.get(code)),
+    ...attributes.filter(({ code }) => !DIMENSION_CODES.includes(code) && !RATING_CODES.includes(code)),
+  ].filter(Boolean).map(attribute => {
+    const value = String(displayAttribute(attribute)).trim();
+    return formatDate(value, value);
+  }).filter(Boolean).join(' · ');
+  return [details, dimensionText(byCode)].filter(Boolean);
+}
+
 export function itemPickerOption(item) {
   const attributes = Array.isArray(item.attributes) ? item.attributes : [];
   const byCode = new Map(attributes.map(attribute => [attribute.code, attribute]));
   const grades = GRADE_CODES.map(code => attributeText(byCode.get(code), code === 'classification_temperature' ? '°C' : undefined)).filter(Boolean);
   if (!grades.length && item.grade) grades.push(String(item.grade));
-  const dimensions = DIMENSION_CODES.map(code => byCode.get(code)).filter(attribute => displayAttribute(attribute) !== '');
-  const dimensionUnits = new Set(dimensions.map(attribute => attribute.unit || 'mm'));
-  const unscaledDimensions = dimensions.map(attribute => attribute.normalizedValue || attribute.valueNumber);
-  const size = dimensions.length > 1 && dimensionUnits.size === 1 && unscaledDimensions.every(Boolean)
-    ? `${unscaledDimensions.join(' × ')} ${[...dimensionUnits][0]}`
-    : dimensions.map(attribute => attributeText(attribute, attribute.unit || 'mm')).join(' × ');
+  const size = dimensionText(byCode);
   const specifications = [...new Set([
     ...grades,
     attributeText(byCode.get('particle_size')),
@@ -74,8 +101,15 @@ function SpecificationLine({ specifications, className = '' }) {
   );
 }
 
-export function ItemSpecifications({ item, className }) {
+export function ItemSpecifications({ item, className, dimensionsFirst = false }) {
   if (!item) return null;
+  if (dimensionsFirst) {
+    const [first, second] = catalogSpecificationLines(item);
+    return <div className={className}>
+      {first || '—'}
+      {second && <SpecificationLine specifications={[second]} />}
+    </div>;
+  }
   return <SpecificationLine specifications={itemPickerOption(item).specifications} className={className} />;
 }
 
