@@ -5,16 +5,17 @@ import Loading from '@/Components/Loading';
 import StatusNotice from '@/Components/StatusNotice';
 import AddButton from '@/Components/buttons/AddButton';
 import SubmitButton from '@/Components/buttons/SubmitButton';
+import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import CustomInput from '@/Components/inputs/CustomInput';
 import ItemSelectInput, { ItemSpecifications } from '@/Components/inputs/ItemSelectInput';
 import Table from '@/Components/layout/Table';
 import { Toast } from '@/Components/toast';
 import useAuthz from '@/hooks/useAuthz';
-import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
+import { axiosInstance, getApiEnvelope, getApiErrorMessage } from '@/lib/axiosInstance';
 
 import { editPackingOption, packingMaterial, preparePackingOption } from './packingOptionForm.mjs';
 
-const newOption = () => ({ material: null, unitsPerPack: '', revision: 0, active: true });
+const newOption = () => ({ material: null, unitsPerPack: 1, hmiPackingType: null, revision: 0, active: true });
 
 export default function ItemPackingOptions({ item }) {
   const { can } = useAuthz();
@@ -64,7 +65,8 @@ export default function ItemPackingOptions({ item }) {
       const message = getApiErrorMessage(err, 'Unable to save packing option');
       if (err?.response?.status === 409) {
         await load();
-        setEditor(null);
+        const code = getApiEnvelope(err)?.error?.code || err.response.data?.code;
+        if (code === 'PACKING_OPTION_STALE') setEditor(null);
       }
       setError(message);
     } finally {
@@ -74,7 +76,14 @@ export default function ItemPackingOptions({ item }) {
 
   if (!catalog && !error) return <Loading variant="skeleton" className="h-40" />;
   const options = catalog?.options || [];
-  const { duplicate, payload } = preparePackingOption(editor, options);
+  const hmiPackingTypes = catalog?.hmiPackingTypes || [];
+  const hmiChoices = [
+    { value: 'manual', label: 'Manual only' },
+    ...hmiPackingTypes.map(type => ({ value: type.value, label: `${type.value} · ${type.label}` })),
+  ];
+  const isBlanket = item.familyId?.code === 'BLANKET';
+  const capacityLabel = isBlanket ? 'Rolls per pack' : 'Units per pack';
+  const { duplicate, mappingError, payload } = preparePackingOption(editor, options, hmiPackingTypes);
 
   const columns = [
     {
@@ -86,8 +95,9 @@ export default function ItemPackingOptions({ item }) {
           <ItemSpecifications item={material} /></div>;
       },
     },
-    { key: 'choiceCode', header: 'HMI packing code' },
-    { key: 'unitsPerPack', header: 'Units per pack' },
+    { key: 'hmiPackingType', header: 'HMI packing type', render: option =>
+      hmiChoices.find(choice => choice.value === (option.hmiPackingType ?? 'manual'))?.label || option.hmiPackingType },
+    { key: 'unitsPerPack', header: capacityLabel },
     { key: 'active', header: 'Option status', render: option => {
       if (!option.active) return 'Retired';
       return option.selectable === false ? 'Material unavailable for setup' : 'Active';
@@ -114,7 +124,9 @@ export default function ItemPackingOptions({ item }) {
       <div>
         <h1 className="text-xl font-semibold">Packing options</h1>
         <p className="mt-1 text-sm text-secondary-text">
-          Materials already in this item’s active BOM are excluded.
+          {isBlanket
+            ? 'HMI 1 · Plastic Bag with 1 roll uses the inner bag from the active BOM. Set up outer packing by material and roll count below.'
+            : 'Materials already in this item’s active BOM are excluded.'}
         </p>
       </div>
       {catalog && mayEdit && available && !editor && <AddButton title="Add packing option" disabled={saving}
@@ -126,17 +138,21 @@ export default function ItemPackingOptions({ item }) {
     {editor && <form className="space-y-3 rounded-xl border border-color-100 p-4"
       onSubmit={event => { event.preventDefault(); if (payload) save(payload); }}>
       <h2 className="font-semibold">{editor.revision ? 'Update packing option' : 'New packing option'}</h2>
-      <div className="grid gap-x-4 md:grid-cols-2">
-        <ItemSelectInput name="packingChoice" label="Packing choice"
+      <div className="grid gap-x-4 md:grid-cols-3">
+        <ItemSelectInput name="packingChoice" label="Packing material"
           placeholder="Search packaging name, SKU or size" required disabled={saving}
           value={editor.material?._id || ''} selectedItem={editor.material}
           searchItems={searchMaterials}
           onItemChange={material => setEditor(current => ({ ...current, material }))} />
-        <CustomInput type="number" min="1" step="1" name="unitsPerPack" label="Units per pack" required
+        <AdaptiveSelectInput name="hmiPackingType" label="HMI packing type" options={hmiChoices}
+          value={editor.hmiPackingType ?? 'manual'} disabled={saving} readOnly={saving}
+          onChange={event => setEditor({ ...editor, hmiPackingType: Number(event.target.value) || null })} />
+        <CustomInput type="number" min="1" step="1" name="unitsPerPack" label={capacityLabel} required
           value={editor.unitsPerPack} disabled={saving || Boolean(editor.revision)}
           onChange={event => setEditor({ ...editor, unitsPerPack: event.target.value })} />
       </div>
       {duplicate && <StatusNotice>This packing choice and capacity already exist. Open the existing option to change it.</StatusNotice>}
+      {mappingError && <StatusNotice>{mappingError}</StatusNotice>}
       <div className="flex gap-2">
         <SubmitButton label={editor.active ? 'Save option' : 'Reactivate option'} loading={saving} disabled={!payload} />
         <button type="button" className="btn-border" disabled={saving} onClick={() => { setEditor(null); setError(''); }}>Cancel</button>

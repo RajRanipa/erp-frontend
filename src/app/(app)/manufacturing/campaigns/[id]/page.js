@@ -143,7 +143,7 @@ const PRODUCTION_COLUMNS = [
         )}
         {(row.packingSelection?.status === 'REVIEW_REQUIRED' || row.packingGroupStatus === 'REVIEW_REQUIRED') && (
           <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
-            Review HMI packing · Code {row.packingChoiceCode ?? '—'} · Units per pack {row.unitsPerPack ?? '—'}
+            Review HMI packing · {row.packingTypeCode != null ? `HMI type ${row.packingTypeCode}` : `Choice code ${row.packingChoiceCode ?? '—'}`} · Units per pack {row.unitsPerPack ?? '—'}
             {row.packingGroupError && <span className="block">{row.packingGroupError}</span>}
           </p>
         )}
