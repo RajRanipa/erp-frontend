@@ -57,6 +57,18 @@ export default function ItemMasterForm({
     (item?.attributes ?? []).filter(attribute => dimensionCodes.has(attribute.code))
       .map(attribute => [attribute.code, inputValue(attribute)]),
   ), [item]);
+  const sameFamily = item && String(item.familyId?._id || item.familyId) === String(form.familyId);
+  const packingSku = schema?.structuredSku && schema.itemClass?.code === 'PACKAGING';
+  const unchangedPackingSpecs = sameFamily && packingSku
+    && schema.attributes.every(({ code, defaultValue }) => {
+      const saved = item.attributes?.find(attribute => attribute.code === code);
+      return String(form.attributes[code] ?? '') === String(saved ? inputValue(saved) : defaultValue ?? '');
+    });
+  const legacyBagMeasurements = sameFamily && schema?.code === 'WOVEN_BAG'
+    && !schema.attributes.some(attribute => attribute.code === 'width')
+    ? ['width', 'length'].filter(code => savedDimensions.has(code))
+      .map(code => `${code} ${savedDimensions.get(code)} mm`).join(' · ')
+    : '';
 
   const loadFamily = useCallback(async (familyId, existingItem = null) => {
     if (!familyId) {
@@ -255,7 +267,7 @@ export default function ItemMasterForm({
           <CustomInput
             label="SKU"
             name="sku"
-            value={form.sku}
+            value={packingSku && !unchangedPackingSpecs ? '' : form.sku}
             placeholder={schema?.structuredSku ? 'Generated from specifications on save' : 'Auto-generated when blank'}
             onChange={event => setField('sku', event.target.value)}
             disabled={!editable || schema?.structuredSku}
@@ -288,6 +300,9 @@ export default function ItemMasterForm({
               Identity attributes become immutable after review. Base UOM: {schema.uomPolicy.baseUom}
               {schema.uomPolicy.catchUom ? ` · Catch UOM: ${schema.uomPolicy.catchUom}` : ''}
             </p>
+            {legacyBagMeasurements && (
+              <p className="mt-1 text-sm text-secondary-text">Recorded bag measurements · {legacyBagMeasurements}</p>
+            )}
           </div>
           <div className="grid grid-cols-1 gap-x-5 md:grid-cols-2 xl:grid-cols-3">
             {schema.attributes.map(attribute => {
@@ -295,7 +310,7 @@ export default function ItemMasterForm({
                 label: `${attribute.label}${attribute.unit ? ` (${attribute.unit})` : ''}`,
                 name: attribute.code,
                 value: form.attributes[attribute.code] ?? '',
-                required: attribute.required,
+                required: attribute.required && !(unchangedPackingSpecs && !form.attributes[attribute.code]),
                 disabled: !editable,
               };
               if (schema.structuredSku && attribute.code === 'classification_temperature') {
@@ -350,10 +365,11 @@ export default function ItemMasterForm({
                   />
                 );
               }
-              const sizeField = attribute.dataType === 'number' && dimensionCodes.has(attribute.code);
+              const sizeField = attribute.dataType === 'number' && dimensionCodes.has(attribute.code)
+                && attribute.validation?.precision === 0;
               const savedDimension = Number(savedDimensions.get(attribute.code));
               const unchangedFraction = sizeField
-                && String(item?.familyId?._id || item?.familyId || '') === String(form.familyId)
+                && sameFamily
                 && savedDimension > 0 && !Number.isInteger(savedDimension)
                 && Number(common.value) === savedDimension;
               const wholeSize = sizeField && !unchangedFraction;
@@ -363,6 +379,7 @@ export default function ItemMasterForm({
                   key={attribute.code}
                   {...common}
                   type={attribute.dataType === 'number' ? 'number' : attribute.dataType}
+                  placeholder={schema.code === 'WOVEN_BAG' && attribute.code === 'print_color' ? 'e.g. Red or Blue' : undefined}
                   min={wholeSize ? Math.max(1, Math.ceil(attribute.validation?.min ?? 1))
                     : unchangedFraction ? Math.min(attribute.validation?.min ?? 1, savedDimension)
                       : attribute.validation?.min ?? undefined}

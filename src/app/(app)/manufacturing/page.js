@@ -41,7 +41,7 @@ const WORKSPACES = [
     href: '/items/boms',
     title: 'Bills of Materials (BOMs)',
     description: 'Set approved material and packing quantities for repeat production.',
-    permission: 'production:read',
+    permission: 'bom:read',
     permissionHint: 'Setup',
   },
 ];

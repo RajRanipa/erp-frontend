@@ -21,6 +21,11 @@ const COMPONENT_STAGES = [
   { value: 'RELEASE', label: 'Batch release' },
   { value: 'PACKING', label: 'Packing' },
 ];
+const searchBomItems = kind => ({ search, searchMode, limit }, signal) => axiosInstance.get(
+  '/api/manufacturing/boms/item-options', { params: { kind, search, searchMode, limit }, signal },
+);
+const searchOutputs = searchBomItems('output');
+const searchComponents = searchBomItems('component');
 
 const emptyComponent = (key = 0) => ({
   key,
@@ -78,17 +83,23 @@ function componentError(row) {
 
 export default function ItemBoms({ item = null }) {
   const { can } = useAuthz();
+  const canRead = can('bom:read');
+  const canCreate = can('bom:create');
+  const canUpdate = can('bom:update');
+  const canActivate = can('bom:activate');
+  const canDelete = can('bom:delete');
   const editableOutput = !item || BOM_OUTPUT_STATUSES.includes(item.status);
   const [boms, setBoms] = useState([]);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
   const [outputItem, setOutputItem] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [activating, setActivating] = useState(null);
+  const [pendingAction, setPendingAction] = useState(null);
   const [editor, setEditor] = useState(null);
   const nextComponentKey = useRef(1);
   const [form, setForm] = useState(() => makeForm());
   const draft = editor?.draft;
+  const canSave = draft ? canUpdate : canCreate;
   const selectedOutput = form.outputItemId === String(outputItem?._id) ? outputItem : null;
   const outputFamily = selectedOutput?.familyId?.code || editor?.outputFamilyCode;
   const incompleteRowIndex = form.components.findIndex(row => componentError(row));
@@ -96,6 +107,7 @@ export default function ItemBoms({ item = null }) {
     : `Component ${incompleteRowIndex + 1}. ${componentError(form.components[incompleteRowIndex])}`;
 
   const load = useCallback(async () => {
+    if (!canRead) return;
     setLoading(true);
     setLoadError('');
     try {
@@ -108,7 +120,7 @@ export default function ItemBoms({ item = null }) {
     } finally {
       setLoading(false);
     }
-  }, [item]);
+  }, [item, canRead]);
   useEffect(() => { load(); }, [load]);
 
   const set = (field, value) => setForm(current => ({ ...current, [field]: value }));
@@ -140,7 +152,7 @@ export default function ItemBoms({ item = null }) {
   }));
   const submit = async event => {
     event.preventDefault();
-    if (!editor || saving || !form.outputItemId || !form.components.length) return;
+    if (!editor || !canSave || saving || !form.outputItemId || !form.components.length) return;
     if (incompleteMessage) {
       Toast.error(incompleteMessage);
       return;
@@ -167,17 +179,26 @@ export default function ItemBoms({ item = null }) {
       setSaving(false);
     }
   };
-  const activate = async id => {
-    if (activating) return;
-    setActivating(id);
+  const changeDraft = async (row, action, trigger) => {
+    if (pendingAction) return;
+    const removing = action === 'delete';
+    if (removing) {
+      const confirmed = await Toast.promise(`Delete draft revision ${row.draft.revision} for ${row.outputItemId.sku}?`, {
+        cancelText: 'Cancel', confirmText: 'Delete draft', focusTarget: trigger,
+      });
+      if (!confirmed) return;
+    }
+    const id = row.draft._id;
+    setPendingAction({ id, action });
     try {
-      const response = await axiosInstance.patch(`/api/manufacturing/boms/${id}/activate`);
-      Toast.success(response?.api?.message || 'BOM activated');
+      const url = `/api/manufacturing/boms/${id}`;
+      const response = removing ? await axiosInstance.delete(url) : await axiosInstance.patch(`${url}/activate`);
+      Toast.success(response?.api?.message || (removing ? 'Draft BOM deleted' : 'BOM activated'));
       await load();
     } catch (error) {
-      Toast.error(error?.response?.data?.message || 'Unable to activate BOM');
+      Toast.error(error?.response?.data?.message || `Unable to ${action} BOM`);
     } finally {
-      setActivating(null);
+      setPendingAction(null);
     }
   };
 
@@ -219,16 +240,22 @@ export default function ItemBoms({ item = null }) {
     {
       key: 'action',
       header: 'Action',
+      hidden: !(canCreate || canUpdate || canActivate || canDelete),
       render: row => BOM_OUTPUT_STATUSES.includes((item || row.outputItemId)?.status) && (
         <div className="flex flex-wrap gap-2">
-          {row.outputItemId?._id && can('production:create') && (
-            <button type="button" className="btn-border" disabled={Boolean(activating)} onClick={() => openForm(row)}>
+          {row.outputItemId?._id && (row.draft ? canUpdate : canCreate) && (
+            <button type="button" className="btn-border" disabled={Boolean(pendingAction)} onClick={() => openForm(row)}>
               {row.draft ? 'Edit draft' : 'New revision'}
             </button>
           )}
-          {row.draft && can('production:update') && (
-            <button type="button" className="btn-border" disabled={Boolean(activating)} onClick={() => activate(row.draft._id)}>
-              {activating === row.draft._id ? 'Activating…' : 'Activate draft'}
+          {row.draft && canActivate && (
+            <button type="button" className="btn-border" disabled={Boolean(pendingAction)} onClick={() => changeDraft(row, 'activate')}>
+              {pendingAction?.id === row.draft._id && pendingAction.action === 'activate' ? 'Activating…' : 'Activate draft'}
+            </button>
+          )}
+          {row.draft && canDelete && (
+            <button type="button" className="btn-danger" disabled={Boolean(pendingAction)} onClick={event => changeDraft(row, 'delete', event.currentTarget)}>
+              {pendingAction?.id === row.draft._id && pendingAction.action === 'delete' ? 'Deleting…' : 'Delete draft'}
             </button>
           )}
         </div>
@@ -236,6 +263,7 @@ export default function ItemBoms({ item = null }) {
     },
   ];
 
+  if (!canRead) return <StatusNotice severity="error">You need permission to view bills of materials.</StatusNotice>;
   return (
     <div className="space-y-6 flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -245,17 +273,15 @@ export default function ItemBoms({ item = null }) {
             Set the materials and base packaging consumed for each output quantity.
           </p>
         </div>
-        {!loadError && editableOutput && can('production:create') && !editor && (!item || !boms.length) ? (
-          <button type="button" className="btn-primary" disabled={loading || Boolean(activating)} onClick={() => openForm()}>New BOM</button>
+        {!loadError && editableOutput && canCreate && !editor && (!item || !boms.length) ? (
+          <button type="button" className="btn-primary" disabled={loading || Boolean(pendingAction)} onClick={() => openForm()}>New BOM</button>
         ) : null}
       </div>
       {loadError && <StatusNotice severity="error">{loadError} <button type="button" className="ml-2 underline" onClick={load}>Retry</button></StatusNotice>}
       {item && item.status !== 'archived' && !loading && !loadError && !editor && !boms.some(group => group.active) && (
-        <StatusNotice>{editableOutput
-          ? 'Create a draft BOM or activate the existing draft here.'
-          : 'Approve this item in Item details before setting up its BOM.'}</StatusNotice>
+        <StatusNotice>{editableOutput ? 'This item has no active BOM.' : 'This item needs approval before BOM setup.'}</StatusNotice>
       )}
-      {can('production:create') && editor && (
+      {canSave && editor && (
       <form onSubmit={submit} className="space-y-5 rounded-xl border border-white-100 p-5 flex flex-col gap-3">
         <h2 className="font-semibold">
           {draft ? `Edit draft · Revision ${draft.revision}` : editor._id ? 'New BOM revision' : 'New BOM'}
@@ -267,7 +293,7 @@ export default function ItemBoms({ item = null }) {
             placeholder="Search manufacturable items"
             value={form.outputItemId}
             onChange={event => set('outputItemId', event.target.value)}
-            filters={{ manufacturable: true, status: BOM_OUTPUT_STATUSES.join(',') }}
+            searchItems={searchOutputs}
             onItemChange={setOutputItem}
             selectedItem={selectedOutput}
             disabled={Boolean(item || editor._id)}
@@ -321,7 +347,7 @@ export default function ItemBoms({ item = null }) {
                 value={row.itemId}
                 selectedItem={row.item}
                 onItemChange={item => updateComponent(row.key, { item, itemId: String(item?._id ?? '') })}
-                filters={{ consumable: true }}
+                searchItems={searchComponents}
                 parent_className="mb-0 min-w-0"
                 className="min-w-0 pr-9"
                 required

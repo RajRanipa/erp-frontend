@@ -10,10 +10,12 @@ import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
 import { useWarehouses } from '@/hooks/useWarehouses';
+import useAuthz from '@/hooks/useAuthz';
 import { axiosInstance } from '@/lib/axiosInstance';
 
 export default function CreateProductionOrderPage() {
   const router = useRouter();
+  const { can } = useAuthz();
   const { list: warehouses } = useWarehouses();
   const [bomResult, setBomResult] = useState(null);
   const [outputFamily, setOutputFamily] = useState('BOARD');
@@ -30,8 +32,8 @@ export default function CreateProductionOrderPage() {
   useEffect(() => {
     if (!outputItemId) return;
     const controller = new AbortController();
-    axiosInstance.get('/api/manufacturing/boms', {
-      params: { status: 'ACTIVE', outputFamilyCode: outputFamily, outputItemId },
+    axiosInstance.get('/api/manufacturing/orders/bom-options', {
+      params: { outputFamilyCode: outputFamily, outputItemId },
       signal: controller.signal,
     }).then(response => {
       if (controller.signal.aborted) return;
@@ -133,7 +135,7 @@ export default function CreateProductionOrderPage() {
           {selectedBom?.error}
           {activeBom && `Using BOM revision ${activeBom.revision}`}
           {selectedBom && !selectedBom.error && !activeBom && (
-            <>This item needs an active BOM. <Link className="text-action hover:underline" href="/items/boms">Open BOMs</Link></>
+            <>This item needs an active BOM. {can('bom:read') && <Link className="text-action hover:underline" href="/items/boms">Open BOMs</Link>}</>
           )}
         </p>
       )}

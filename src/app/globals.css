@@ -2,6 +2,11 @@
 @import "tailwindcss";
 @import "tailwindcss/preflight";
 
+@keyframes api-progress {
+    from { transform: translateX(-110%); }
+    to { transform: translateX(410%); }
+}
+
 html,
 body {
     width: 100%;

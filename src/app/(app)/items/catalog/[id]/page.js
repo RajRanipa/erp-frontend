@@ -32,7 +32,7 @@ export default function ItemMasterDetailPage({ params, searchParams }) {
   const item = context?.item;
   if (!item || String(item._id) !== id) return <Loading variant="skeleton" className="h-40" />;
   const tabs = [{ key: 'details', label: 'Item details' }];
-  if (item.capabilities?.manufacturable && can('production:read')) {
+  if (item.capabilities?.manufacturable && can('bom:read')) {
     tabs.push({ key: 'bom', label: 'Bill of materials' });
   }
   if (item.capabilities?.inventory && item.capabilities?.manufacturable

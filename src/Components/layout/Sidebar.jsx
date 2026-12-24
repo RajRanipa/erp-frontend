@@ -38,6 +38,8 @@ const SidebarItem = React.memo(function SidebarItem({
 const Sidebar = ({ open, setOpen }) => {
   const [collapsed, setCollapsed] = useState(true);
   const pathname = usePathname();
+  const { permissions = [], can, isOwner } = useAuthz();
+  const canReadItems = can('items:read');
 
   // Memoize sidebar list
   const fullsidebarList = useMemo(
@@ -46,7 +48,7 @@ const Sidebar = ({ open, setOpen }) => {
       { name: 'Sales Orders', href: '/sales-orders', icon: '📋', permissionsAny: ['salesorders:submit', 'salesorders:manage'] },
       { name: 'Sales', href: '/sales', icon: '🧾', permissionsAny: ['sales:read', 'sales:post', 'sales:reverse', 'sales:gst', 'sales:close'] },
       { name: 'Inventory', href: '/inventory', icon: '📦', permission: 'inventory:read' },
-      { name: 'Items', href: '/items', icon: '📂', permission: 'items:read' },
+      { name: 'Items', href: canReadItems ? '/items' : '/items/boms', icon: '📂', permissionsAny: ['items:read', 'bom:read'] },
       { name: 'Procurement', href: '/procurement', icon: '🛒', permission: 'procurement:read' },
       { name: 'Manufacturing', href: '/manufacturing', icon: '🏭', permission: 'manufacturing:read' },
       // { name: 'CRM', href: '/crm', icon: '👥' },
@@ -55,12 +57,8 @@ const Sidebar = ({ open, setOpen }) => {
       { name: 'Users', href: '/users', icon: '👤', permission: 'users:read' },
       { name: 'Settings', href: '/settings', icon: '⚙️', permissionsAny: ['settings:read', 'notifications:production:manage'] },
     ],
-    []
+    [canReadItems]
   );
-
-  // Prefer a stable permissions set over calling a changing `can` function.
-  // Update your useAuthz hook to expose `permissions` (array of strings) if it doesn't already.
-  const { permissions = [], can, isOwner } = useAuthz();
 
   // Filter once per permissions change; no console.log here to avoid noise on hover re-renders.
   const sidebarList = useMemo(() => {

@@ -11,10 +11,10 @@ export default function ItemsLayout({ children }) {
 
   return (
     <>
-      <DisplayBar title="Items" href="/items">
+      <DisplayBar title="Items" href={can('items:read') ? '/items' : '/items/boms'}>
         <nav className="flex gap-4" aria-label="Item categories">
           {can('items:read') && <NavLink href="/items/catalog" matchPrefix>Item Master</NavLink>}
-          {can('production:read') && <NavLink href="/items/boms" matchPrefix>BOMs</NavLink>}
+          {can('bom:read') && <NavLink href="/items/boms" matchPrefix>BOMs</NavLink>}
         </nav>
 
         <div className="flex gap-2">

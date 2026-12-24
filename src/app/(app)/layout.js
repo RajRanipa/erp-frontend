@@ -4,7 +4,6 @@
 import React, { useEffect, useState } from "react";
 import Topbar from "@/Components/layout/Topbar";
 import Sidebar from "@/Components/layout/Sidebar";
-import Loading from "@/Components/Loading";
 import StatusNotice from "@/Components/StatusNotice";
 import { useUser } from "@/context/UserContext";
 import { startAccessTokenTimer } from "@/lib/axiosInstance";
@@ -38,7 +37,7 @@ export default function AppLayout({ children }) {
             <button type="button" className="underline" onClick={() => setSessionError(false)}>Retry</button>
         </StatusNotice>
     );
-    if (!sessionVerified) return <Loading text="Loading your account…" />;
+    if (!sessionVerified) return null;
 
     return (
         <div className="flex flex-col h-[100dvh] min-h-[100dvh] overflow-hidden mobile-safe-bottom">

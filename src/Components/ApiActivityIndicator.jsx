@@ -59,12 +59,6 @@ export default function ApiActivityIndicator() {
       aria-hidden={!visible}
     >
       <div className="h-full w-1/3 animate-[api-progress_1s_ease-in-out_infinite] rounded-full bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.8)]" />
-      <style jsx>{`
-        @keyframes api-progress {
-          0% { transform: translateX(-110%); }
-          100% { transform: translateX(410%); }
-        }
-      `}</style>
     </div>
   );
 }

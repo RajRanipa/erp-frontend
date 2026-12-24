@@ -67,7 +67,7 @@ const BOM_STATES = {
 
 export default function ItemMasterCatalogPage() {
   const { can } = useAuthz();
-  const canReadBoms = can('production:read');
+  const canReadBoms = can('bom:read');
   const [rows, setRows] = useState([]);
   const [setup, setSetup] = useState(null);
   const [loading, setLoading] = useState(true);
