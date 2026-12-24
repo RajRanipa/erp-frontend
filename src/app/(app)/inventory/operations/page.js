@@ -462,9 +462,14 @@ export default function InventoryOperationsPage() {
     {
       key: 'quality',
       header: 'Quality / packing',
-      render: row => row.statusOk
-        ? <span>Accepted · {Number(row.productCode) === 1 ? 'Plastic Bag' : 'Normal receipt'}</span>
-        : <span>Rejected · Unpacked</span>,
+      render: row => {
+        if (row.inventoryRecovery?.failureCode === 'FINISHED_GOOD_BOM_REQUIRED') {
+          return <span>Weighed · Awaiting active BOM</span>;
+        }
+        return row.statusOk
+          ? <span>Accepted · {Number(row.productCode) === 1 ? 'Plastic Bag' : 'Normal receipt'}</span>
+          : <span>Rejected · Unpacked</span>;
+      },
     },
     {
       key: 'weight',
@@ -483,11 +488,10 @@ export default function InventoryOperationsPage() {
             {row.inventoryLastError || ''}
           </div>
           {Boolean(row.inventoryRecovery?.attempts) && (
-            <div className="text-xs text-secondary-text">
-              Attempts: {row.inventoryRecovery.attempts}
-              {row.inventoryRecovery.nextAttemptAt && !row.inventoryRecovery.reviewRequired
-                ? ` · Next retry: ${formatDateTime(row.inventoryRecovery.nextAttemptAt)}` : ''}
-            </div>
+            <div className="text-xs text-secondary-text">Attempts: {row.inventoryRecovery.attempts}</div>
+          )}
+          {row.inventoryRecovery?.nextAttemptAt && !row.inventoryRecovery.reviewRequired && (
+            <div className="text-xs text-secondary-text">Next retry: {formatDateTime(row.inventoryRecovery.nextAttemptAt)}</div>
           )}
         </div>
       ),

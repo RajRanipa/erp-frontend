@@ -138,6 +138,21 @@ const PRODUCTION_COLUMNS = [
     render: row => (
       <div className="flex flex-col items-start">
         <InventoryBadge status={row.inventoryStatus} />
+        {row.basePackingNeedsReview && (
+          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">Inner bag unissued at weighing · Check packing history.</p>
+        )}
+        {(row.packingSelection?.status === 'REVIEW_REQUIRED' || row.packingGroupStatus === 'REVIEW_REQUIRED') && (
+          <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+            Review HMI packing · Code {row.packingChoiceCode ?? '—'} · Units per pack {row.unitsPerPack ?? '—'}
+            {row.packingGroupError && <span className="block">{row.packingGroupError}</span>}
+          </p>
+        )}
+        {(row.packingGroupStatus === 'READY' || row.packingGroupStatus === 'CLOSED') && (
+          <p className="mt-1 text-xs text-secondary-text">
+            {row.packingGroupStatus === 'CLOSED' ? 'Outer pack closed' : 'Awaiting outer pack'} · Roll {row.packingMemberNo} of {row.unitsPerPack}
+            {row.packingGroupError && <span className="block">{row.packingGroupError}</span>}
+          </p>
+        )}
         {row.inventoryLastError ? (
           <p className="mt-2 max-w-xs text-xs text-error">{row.inventoryLastError}</p>
         ) : null}

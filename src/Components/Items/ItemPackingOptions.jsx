@@ -86,6 +86,7 @@ export default function ItemPackingOptions({ item }) {
           <ItemSpecifications item={material} /></div>;
       },
     },
+    { key: 'choiceCode', header: 'HMI packing code' },
     { key: 'unitsPerPack', header: 'Units per pack' },
     { key: 'active', header: 'Option status', render: option => {
       if (!option.active) return 'Retired';

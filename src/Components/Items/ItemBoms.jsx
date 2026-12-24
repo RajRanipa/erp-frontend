@@ -53,7 +53,7 @@ const makeForm = (item, revision) => ({
 function RevisionSummary({ revision }) {
   if (!revision) return '—';
   return (
-    <details>
+    <details open>
       <summary className="cursor-pointer">Revision {revision.revision} · {revision.basisQuantity} {revision.outputUom}</summary>
       <ul className="mt-2 space-y-1 text-sm text-secondary-text">
         {revision.components.map(component => (
