@@ -133,7 +133,7 @@ export default function CreateProductionOrderPage() {
           {selectedBom?.error}
           {activeBom && `Using BOM revision ${activeBom.revision}`}
           {selectedBom && !selectedBom.error && !activeBom && (
-            <>This item needs an active BOM. <Link className="text-action hover:underline" href="/manufacturing/boms">Open BOMs</Link></>
+            <>This item needs an active BOM. <Link className="text-action hover:underline" href="/items/boms">Open BOMs</Link></>
           )}
         </p>
       )}

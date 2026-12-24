@@ -94,8 +94,8 @@ export default function SalesOrderDetail() {
       </aside>}
       <section className={`${panel} space-y-3`}>
         <h2 className="font-semibold">Confirmed products</h2>
-        <ul className="divide-y divide-current/15">{order.lines.map(line => <li key={line.itemId} className="flex flex-wrap justify-between gap-2 py-3">
-          <div><p className="font-medium">{formatDisplayName(line.name)}</p>{lineSpec(line) && <p className="text-sm">{lineSpec(line)}</p>}<p className="text-xs opacity-70">SKU: {line.sku}</p></div>
+        <ul className="divide-y divide-current/15">{order.lines.map(line => <li key={[line.itemId, line.packingOptionId].join('/')} className="flex flex-wrap justify-between gap-2 py-3">
+          <div><p className="font-medium">{formatDisplayName(line.name)}</p>{lineSpec(line) && <p className="text-sm">{lineSpec(line)}</p>}<p className="text-xs opacity-70">SKU: {line.sku}</p>{line.packingLabel && <p className="text-sm">{line.packingLabel} · {line.unitsPerPack} {line.baseUom} per pack</p>}</div>
           <p className="font-semibold">{line.quantity} {line.baseUom}</p>
         </li>)}</ul>
       </section>
@@ -104,6 +104,10 @@ export default function SalesOrderDetail() {
         {canAssign && !showDispatch && <button type="button" className={primary} onClick={() => setShowDispatch(true)}>Create dispatch order</button>}
         {dispatch && isOpen && !can('warehouses:read') && <p className="text-sm">Warehouse read access is required to assign a dispatch.</p>}
         {can('dispatch:manage') && order.dispatchOrderId && <Link className={primary} href={`/inventory/dispatch/${order.dispatchOrderId}`}>Open dispatch order</Link>}
+        {order.status === 'DISPATCHED' && order.dispatch?.salesInvoiceId && (can('sales:post') || can('sales:read')) &&
+          <Link className={secondary} href={`/sales/${order.dispatch.salesInvoiceId}`}>View invoice</Link>}
+        {order.status === 'DISPATCHED' && !order.dispatch?.salesInvoiceId && can('sales:post') &&
+          <Link className={secondary} href={`/sales/new?dispatchId=${order.dispatchOrderId}`}>Invoice this dispatch</Link>}
         {can('inventory:read') && order.dispatch?.transactionIds?.map((transaction, index) => (
           <Link key={transaction} className={secondary} href={`/inventory/movements?transactionId=${transaction}`}>
             {order.dispatch.transactionIds.length > 1 ? `Stock issue ${index + 1}` : 'View stock issue'}

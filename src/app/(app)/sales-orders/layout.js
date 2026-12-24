@@ -3,7 +3,7 @@ import DisplayMain from "@/Components/layout/DisplayMain";
 
 export default function SalesOrdersLayout({ children }) {
   return <>
-      <DisplayBar title="salse-order" href="/sales-orders">
+      <DisplayBar title="Sales orders" href="/sales-orders">
         <div className="flex w-full items-center justify-between gap-4">
           <nav className="flex items-center gap-4 overflow-x-auto">
             {/* <NavLink href="/procurement">Overview</NavLink>

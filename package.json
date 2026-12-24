@@ -16,6 +16,7 @@
     "js-cookie": "^3.0.5",
     "jsbarcode": "3.12.3",
     "next": "15.4.8",
+    "qrcode.react": "4.2.0",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-window": "^2.2.0",

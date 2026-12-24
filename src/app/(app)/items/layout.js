@@ -13,7 +13,8 @@ export default function ItemsLayout({ children }) {
     <>
       <DisplayBar title="Items" href="/items">
         <nav className="flex gap-4" aria-label="Item categories">
-          <NavLink href="/items/catalog">Item Master</NavLink>
+          {can('items:read') && <NavLink href="/items/catalog" matchPrefix>Item Master</NavLink>}
+          {can('production:read') && <NavLink href="/items/boms" matchPrefix>BOMs</NavLink>}
         </nav>
 
         <div className="flex gap-2">

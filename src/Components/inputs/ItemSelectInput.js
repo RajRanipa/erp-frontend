@@ -117,7 +117,7 @@ export default function ItemSelectInput({
   for (const key of CAPABILITIES) {
     if (typeof filters[key] === 'boolean') params[key] = String(filters[key]);
   }
-  for (const key of ['familyId', 'familyCode', 'itemClassId', 'itemClassCode', 'status']) {
+  for (const key of ['familyId', 'familyCode', 'itemClassId', 'itemClassCode', 'status', 'brandType']) {
     if (filters[key]) params[key] = filters[key];
   }
   if (filters.serialTracked) params.serialTracked = 'true';

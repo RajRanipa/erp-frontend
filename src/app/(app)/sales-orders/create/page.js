@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import ItemSelectInput, { ItemStockAvailability } from '@/Components/inputs/ItemSelectInput';
+import SelectInput from '@/Components/inputs/SelectInput';
 import CustomInput from '@/Components/inputs/CustomInput';
 import TextArea from '@/Components/inputs/TextArea';
 import SubmitButton from '@/Components/buttons/SubmitButton';
@@ -14,8 +15,9 @@ import { validStockQuantity, wholeStockQuantity } from '@/utils/inventoryDisplay
 import { endpoint, panel, root, salesRequestId, secondary, useSalesData } from '../ui';
 
 const searchItems = ({ search }, signal) => apiClient.get('/api/inventory/stock', { params: { view: 'sales-picker', search }, signal });
-const blank = key => ({ key, itemId: '', quantity: '', item: null });
-const completeLine = line => Boolean(line.itemId) && validStockQuantity(line.quantity, line.item);
+const blank = key => ({ key, itemId: '', quantity: '', item: null, packingOptionId: '' });
+const completeLine = line => Boolean(line.itemId) && validStockQuantity(line.quantity, line.item)
+  && (!line.item?.packingOptions?.length || Boolean(line.packingOptionId));
 
 export default function NewSalesOrder() {
   const router = useRouter();
@@ -44,10 +46,16 @@ export default function NewSalesOrder() {
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    const items = lines.map(({ itemId, quantity }) => ({ itemId, quantity: Number(quantity) }));
-    if (lines.some(line => !completeLine(line))
-      || new Set(items.map(line => line.itemId)).size !== items.length) {
-      setError('Choose a different item for each line and enter a quantity in its stock unit.');
+    const items = lines.map(({ itemId, quantity, item, packingOptionId }) => {
+      const option = item?.packingOptions?.find(row => row._id === packingOptionId);
+      return { itemId, quantity: Number(quantity), ...(option && { packingOptionId, packingOptionRevision: option.revision }) };
+    });
+    if (lines.some(line => !completeLine(line))) {
+      setError('Choose the item, its available packing option and a quantity in the stock unit.');
+      return;
+    }
+    if (new Set(items.map(line => [line.itemId, line.packingOptionId].join('/'))).size !== items.length) {
+      setError('Combine lines with the same item and packing option into one quantity.');
       return;
     }
     if (newCustomer ? customerName.trim().length < 2 : !customer) {
@@ -84,12 +92,21 @@ export default function NewSalesOrder() {
         {lines.map(line => <div className="grid items-start gap-x-3 sm:grid-cols-[2fr_1fr_auto]" key={line.key}>
           <div>
             <ItemSelectInput label="Item" name={`item-${line.key}`} value={line.itemId} searchItems={searchItems} required
-              excludedItemIds={lines.filter(row => row.key !== line.key && row.itemId).map(row => row.itemId)}
               onItemChange={item => setLines(current => {
                 const itemId = item?._id || '';
-                if (itemId && current.some(row => row.key !== line.key && row.itemId === itemId)) return current;
-                return current.map(row => row.key === line.key ? { ...row, itemId, item, quantity: itemId === row.itemId ? row.quantity : '' } : row);
+                const options = item?.packingOptions || [];
+                return current.map(row => row.key === line.key ? { ...row, itemId, item,
+                  quantity: itemId === row.itemId ? row.quantity : '',
+                  packingOptionId: itemId === row.itemId && options.some(option => option._id === row.packingOptionId)
+                    ? row.packingOptionId : options.length === 1 ? options[0]._id : '',
+                } : row);
               })} />
+            {line.item?.packingOptions?.length > 0 && <SelectInput label="Packing option" name={`packing-${line.key}`}
+              value={line.packingOptionId} required placeholder="Choose packing"
+              options={line.item.packingOptions.map(option => ({ value: option._id,
+                label: `${option.label} · ${option.unitsPerPack} ${line.item.baseUom} per pack` }))}
+              onChange={event => setLines(current => current.map(row => row.key === line.key
+                ? { ...row, packingOptionId: event.target.value } : row))} />}
             {line.item && <div className="-mt-2 mb-3"><ItemStockAvailability item={line.item} /></div>}
           </div>
           <CustomInput type="number" min={wholeStockQuantity(line.item) ? 1 : 0.000001} step={wholeStockQuantity(line.item) ? 1 : 0.000001} label={line.item?.baseUom ? `Quantity (${line.item.baseUom})` : 'Quantity'} name={`quantity-${line.key}`} value={line.quantity} required

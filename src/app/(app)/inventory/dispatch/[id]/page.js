@@ -15,6 +15,8 @@ function Attribute({ label, children }) {
   </div>;
 }
 
+const lineKey = row => [row.itemId, row.packingOptionId].join('/');
+
 function ProductCard({ line, scans, status }) {
   const product = line.product || {};
   const attrs = new Map((product.attributes || []).map(row => [row.code, row]));
@@ -34,7 +36,11 @@ function ProductCard({ line, scans, status }) {
       <Attribute label="Temperature">{tempDisplay && <span className={`rounded-full px-2 py-0.5 ${tempColor}`}>{tempDisplay}</span>}</Attribute>
       <Attribute label="Density">{display('density', 'kg/m³')}</Attribute>
       <Attribute label="Size">{dimensions.every(value => value != null && value !== '') ? `${dimensions.join(' × ')} ${attrs.get('length').unit || 'mm'}` : ''}</Attribute>
-      <Attribute label={completed ? 'Packing loaded' : 'Available packing'}>{packing}</Attribute>
+      {line.packingLabel && <Attribute label="Ordered packing">{line.packingLabel} · {line.unitsPerPack} {line.baseUom} per pack</Attribute>}
+      {!line.packingOptionId && <Attribute label={completed ? 'Packing loaded' : 'Available packing'}>{packing}</Attribute>}
+      {line.pickPacks?.length > 0 && <Attribute label={completed ? 'Lots issued' : 'Packs to load'}><ul>{line.pickPacks.map(pack =>
+        <li key={pack.lotNo}>{pack.lotNo} · {pack.quantity} {line.baseUom}</li>)}</ul></Attribute>}
+      {line.pickPacks?.length === 0 && status === 'ASSIGNED' && <Attribute label="Packs to load">No whole packs match this quantity in the warehouse.</Attribute>}
       {line.lotNo && <Attribute label="Requested lot">{line.lotNo}</Attribute>}
     </dl>
     <div className="space-y-2 border-t border-current/15 pt-3">
@@ -66,10 +72,11 @@ export default function DispatchOrderDetail() {
   const status = cancelled === id ? 'CANCELLED' : order?.status;
   const scanTotal = order ? requiredScans(order) : 0;
   const scansComplete = (order?.scans?.length || 0) >= scanTotal;
-  const scansByItem = new Map();
+  const scansByLine = new Map();
   for (const scan of order?.scans || []) {
-    if (!scansByItem.has(scan.itemId)) scansByItem.set(scan.itemId, []);
-    scansByItem.get(scan.itemId).push(scan);
+    const key = lineKey(scan);
+    if (!scansByLine.has(key)) scansByLine.set(key, []);
+    scansByLine.get(key).push(scan);
   }
   async function cancel() {
     if (cancelling || !window.confirm('Cancel this dispatch order? It will no longer accept scans.')) return;
@@ -108,7 +115,7 @@ export default function DispatchOrderDetail() {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Products to load</h2>
         <div className="grid gap-3 lg:grid-cols-2">
-          {(order.lines || []).map(line => <ProductCard key={line.itemId} line={line} scans={scansByItem.get(line.itemId) || []} status={status} />)}
+          {(order.lines || []).map(line => <ProductCard key={lineKey(line)} line={line} scans={scansByLine.get(lineKey(line)) || []} status={status} />)}
         </div>
       </section>
       {status === 'ASSIGNED' && <button type="button" className={`${actionClass} text-red-600 dark:text-red-400 disabled:opacity-50`} disabled={cancelling} onClick={cancel}>{cancelling ? 'Cancelling…' : 'Cancel order'}</button>}

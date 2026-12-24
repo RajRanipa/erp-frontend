@@ -44,6 +44,7 @@ const Sidebar = ({ open, setOpen }) => {
     () => [
       { name: 'Dashboard', href: '/dashboard', icon: '📊', permission: 'dashboard:read' },
       { name: 'Sales Orders', href: '/sales-orders', icon: '📋', permissionsAny: ['salesorders:submit', 'salesorders:manage'] },
+      { name: 'Sales', href: '/sales', icon: '🧾', permissionsAny: ['sales:read', 'sales:post', 'sales:reverse', 'sales:gst', 'sales:close'] },
       { name: 'Inventory', href: '/inventory', icon: '📦', permission: 'inventory:read' },
       { name: 'Items', href: '/items', icon: '📂', permission: 'items:read' },
       { name: 'Procurement', href: '/procurement', icon: '🛒', permission: 'procurement:read' },

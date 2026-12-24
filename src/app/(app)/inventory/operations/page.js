@@ -15,6 +15,7 @@ import { axiosInstance } from '@/lib/axiosInstance';
 import { useWarehouses } from '@/hooks/useWarehouses';
 import { cn } from '@/utils/cn';
 import useAuthz from '@/hooks/useAuthz';
+import ApprovedPackForm from '../components/ApprovedPackForm';
 import SerialLabels from '../components/SerialLabels';
 import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
 
@@ -28,7 +29,7 @@ const localDateTime = () => {
 const isSerialized = item => Boolean(item?.trackingPolicy?.serialTracked);
 const inventoryItems = { inventory: true };
 const productionItems = { ...inventoryItems, manufacturable: true };
-const blanketItems = { ...inventoryItems, familyCode: 'BLANKET' };
+const searchPackingProducts = (params, signal) => axiosInstance.get('/api/inventory/packing-products', { params, signal });
 const packagingItems = { ...inventoryItems, itemClassCode: 'PACKAGING' };
 
 function parseUnitLines(value, defaultManufacturedAt) {
@@ -83,6 +84,8 @@ export default function InventoryOperationsPage() {
     itemId: '', warehouseId: '', fromPackingKey: 'UNPACKED', quantity: '',
     packingLabel: '', packagingWarehouseId: '', components: [{ itemId: '', quantity: '1' }],
   });
+  const [packingCatalog, setPackingCatalog] = useState(null);
+  const [catalogRefresh, setCatalogRefresh] = useState(0);
   const [issue, setIssue] = useState({
     itemId: '', warehouseId: '', packingKey: '', quantity: '',
     purpose: 'ISSUE', referenceId: '', note: '',
@@ -160,6 +163,23 @@ export default function InventoryOperationsPage() {
       setReceipt(current => ({ ...current, campaignId: current.campaignId || String(campaigns[0]._id) }));
     }
   }, [campaigns]);
+
+  useEffect(() => {
+    if (!packing.itemId || tab !== 'PACK') return;
+    const abort = new AbortController();
+    const itemId = packing.itemId;
+    axiosInstance.get('/api/inventory/packing-options/' + itemId, { signal: abort.signal })
+      .then(({ data }) => {
+        if (!abort.signal.aborted) setPackingCatalog({ itemId, options: data.options });
+      })
+      .catch(error => {
+        if (!abort.signal.aborted) setPackingCatalog({ itemId, error: apiMessage(error, 'Unable to load packing options') });
+      });
+    return () => abort.abort();
+  }, [packing.itemId, tab, catalogRefresh]);
+  const currentCatalog = packingCatalog?.itemId === packing.itemId ? packingCatalog : null;
+  const selectedPackingItem = itemById.get(packing.itemId);
+  const legacyPacking = currentCatalog?.options?.length === 0 && selectedPackingItem?.familyId?.code === 'BLANKET';
 
   const selectedReceiptItem = itemById.get(receipt.itemId);
   const selectedAdjustmentItem = itemById.get(adjustment.itemId);
@@ -478,7 +498,7 @@ export default function InventoryOperationsPage() {
     canReceiveProduction && ['MANUAL_PRODUCTION', 'Manual Production Receipt'],
     canReceiveProduction && ['GATEWAY_RECOVERY', 'Gateway Recovery'],
     canAdjust && ['OPENING_ADJUSTMENT', 'Opening Stock / Adjustment'],
-    canPack && ['PACK', 'Pack Blanket'],
+    canPack && ['PACK', 'Packing'],
     canIssue && ['ISSUE', 'Issue / Sell'],
     canTransfer && ['TRANSFER', 'Transfer'],
   ].filter(Boolean);
@@ -886,21 +906,33 @@ export default function InventoryOperationsPage() {
       )}
 
       {tab === 'PACK' && canPack && (
-        <form onSubmit={pack} className="space-y-5 rounded-xl border border-white-100 p-5">
-          <h2 className="font-semibold">Pack or repack Blanket rolls</h2>
+        <section className="space-y-5 rounded-xl border border-white-100 p-5">
+          <h2 className="font-semibold">Pack finished stock</h2>
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
             <ItemSelectInput
-              label="Blanket Item"
+              label="Product"
               name="packingItem"
               value={packing.itemId}
               onChange={event => setPacking(current => ({
                 ...current, itemId: event.target.value, fromPackingKey: 'UNPACKED', quantity: '',
               }))}
-              filters={blanketItems}
+              filters={productionItems}
+              searchItems={searchPackingProducts}
               selectedItem={itemById.get(packing.itemId)}
               onItemChange={rememberItem}
               required
             />
+          </div>
+          {packing.itemId && !currentCatalog && <p role="status">Loading packing options…</p>}
+          {currentCatalog?.error && <p role="alert">{currentCatalog.error} <button type="button" className="underline"
+            onClick={() => { setPackingCatalog(null); setCatalogRefresh(current => current + 1); }}>Retry</button></p>}
+          {currentCatalog?.options && selectedPackingItem && !legacyPacking && (
+            <ApprovedPackForm key={packing.itemId} item={selectedPackingItem} options={currentCatalog.options}
+              warehouses={warehouseOptions} defaultWarehouse={packing.warehouseId} onPosted={() => load()} />
+          )}
+          {legacyPacking && <form onSubmit={pack} className="space-y-4">
+            <p className="text-sm">This blanket has no packing options in Items. Existing manual packing is available.</p>
+            <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
             <AdaptiveSelectInput
               label="Blanket Warehouse"
               name="packingBlanketWarehouse"
@@ -1002,7 +1034,8 @@ export default function InventoryOperationsPage() {
             })}
           </div>
           <SubmitButton loading={saving} label="Post Packing" />
-        </form>
+          </form>}
+        </section>
       )}
 
       {tab === 'ISSUE' && canIssue && (
@@ -1070,7 +1103,7 @@ export default function InventoryOperationsPage() {
           <div>
             <h2 className="font-semibold">Warehouse transfer</h2>
             <p className="mt-1 text-sm text-secondary-text">
-              Move stock by quantity. Informational manufacturing serials are not used or changed.
+              Transfer approved packs whole. Their serials move with the pack.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">

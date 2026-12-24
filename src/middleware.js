@@ -28,6 +28,8 @@ function isStaticAsset(pathname) {
 const ROUTE_PERM = [
   { route: '/dashboard', perm: 'dashboard:read' },
   { route: '/sales-orders', perm: ['salesorders:submit', 'salesorders:manage'] },
+  { route: '/sales/new', perm: 'sales:post' },
+  { route: '/sales', perm: ['sales:read', 'sales:post', 'sales:reverse', 'sales:gst', 'sales:close'] },
   { route: '/sales-orders/create', perm: 'salesorders:submit' },
   { route: '/inventory', perm: 'inventory:read' },
   { route: '/inventory/dispatch', perm: 'dispatch:manage' },
@@ -37,6 +39,7 @@ const ROUTE_PERM = [
   { route: '/procurement/returns/new', perm: 'procurement:return' },
   { route: '/procurement/invoices/new', perm: 'procurement:invoice' },
   { route: '/items', perm: 'items:read' },
+  { route: '/items/boms', perm: 'production:read' },
   { route: '/items/catalog/create', perm: 'items:create' },
   { route: '/manufacturing', perm: 'manufacturing:read' },
   { route: '/crm', perm: 'crm:read' },
