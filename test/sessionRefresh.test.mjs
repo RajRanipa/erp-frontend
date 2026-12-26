@@ -107,6 +107,35 @@ test('a late response cannot restart the timer after a local sign-out', async t 
   assert.equal(session.snapshot(), null);
 });
 
+test('a company or login change invalidates pending requests in other tabs without sharing credentials', async t => {
+  const newTab = tabs(t);
+  const channels = [];
+  class Channel {
+    constructor() { channels.push(this); }
+    postMessage(data) {
+      assert.equal(data, 'changed');
+      channels.filter(c => c !== this).forEach(c => c.onmessage({ data }));
+    }
+  }
+  const replace = t.mock.fn();
+  const browser = () => Object.assign(newTab(), { BroadcastChannel: Channel, location: { replace } });
+  const gate = Promise.withResolvers();
+  const other = createSessionRefresh(browser(), () => gate.promise);
+  const current = createSessionRefresh(browser(), renewed);
+  current.setExpiry(renewed().accessTokenExpireAt);
+  other.start();
+  const pending = other.refresh();
+  await setImmediate();
+  assert.equal(replace.mock.callCount(), 0);
+  const expiry = renewed().accessTokenExpireAt + MINUTE;
+  current.replaceLogin(expiry);
+  gate.resolve(renewed());
+  await assert.rejects(pending, /Session ended/);
+  assert.equal(replace.mock.callCount(), 1);
+  assert.equal(replace.mock.calls[0].arguments[0], '/login');
+  assert.equal(current.snapshot(), expiry);
+});
+
 test('sign-out in another tab cancels a pending restore before the app timer has started', async t => {
   const newTab = tabs(t);
   const browser = newTab();

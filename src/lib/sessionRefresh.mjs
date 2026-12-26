@@ -25,6 +25,15 @@ export function createSessionRefresh(browser, renew) {
   let inFlight;
   let generation = 0;
   let failures = 0;
+  // Share a signal only. A different account or company in the same browser
+  // must also replace the old tab's permissions, data and pending retries.
+  const changes = browser.BroadcastChannel && new browser.BroadcastChannel('erp-login-change');
+  if (changes) changes.onmessage = ({ data }) => {
+    if (data !== 'changed' || (!expiry && !inFlight)) return;
+    generation++;
+    clearTimeout(timer);
+    browser.location.replace('/login');
+  };
 
   function withLock(action) {
     const locks = browser.navigator?.locks;
@@ -72,6 +81,12 @@ export function createSessionRefresh(browser, renew) {
     if (!next) return clear();
     store(next);
     adopt(next);
+  }
+
+  function replaceLogin(value) {
+    generation++;
+    setExpiry(value);
+    changes?.postMessage('changed');
   }
 
   function adoptNewerExpiry(observed) {
@@ -154,7 +169,7 @@ export function createSessionRefresh(browser, renew) {
   });
 
   return {
-    start: () => adopt(snapshot()), snapshot, setExpiry, refresh, clear, withLock,
+    start: () => adopt(snapshot()), snapshot, setExpiry, replaceLogin, refresh, clear, withLock,
     get generation() { return generation; },
   };
 }

@@ -1,8 +1,9 @@
 'use client';
-import { formatDateTime } from '@/utils/date.mjs';
+import { useSearchParams } from 'next/navigation';
+import ActiveSessions from '@/Components/account/ActiveSessions';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Toast } from '@/Components/toast';
 import { useUser } from '@/context/UserContext';
 import CustomInput from '@/Components/inputs/CustomInput';
@@ -11,11 +12,22 @@ import SubmitButton from '@/Components/buttons/SubmitButton';
 import { axiosInstance, clearAccessTokenTimer } from '@/lib/axiosInstance';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 
-const TABS = ['Profile', 'Security', 'Sessions', 'Preferences'];
+const TABS = ['Profile', 'Security', 'Devices', 'Preferences'];
 
 export default function MyAccount() {
+  return <Suspense fallback={<p role="status">Loading account…</p>}><AccountSettings /></Suspense>;
+}
+
+function AccountSettings() {
   const userContext = useUser();
-  const [activeTab, setActiveTab] = useState('Profile');
+  const tabName = useSearchParams().get('tab');
+  const activeTab = TABS.find(tab => tab.toLowerCase() === tabName) || 'Profile';
+  const selectTab = (tab) => {
+    const url = new URL(window.location.href);
+    if (tab === 'Profile') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', tab.toLowerCase());
+    window.history.replaceState(null, '', url);
+  };
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState({ fullName: '', email: '' });
   const [initialName, setInitialName] = useState('');
@@ -27,7 +39,6 @@ export default function MyAccount() {
   const [initialPreferences, setInitialPreferences] = useState('');
   const [password, setPassword] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [emailChange, setEmailChange] = useState({ email: '', currentPassword: '', otp: '', started: false });
-  const [sessions, setSessions] = useState([]);
 
   const loadProfile = useCallback(async () => {
     setLoading(true);
@@ -54,22 +65,9 @@ export default function MyAccount() {
     }
   }, []);
 
-  const loadSessions = useCallback(async () => {
-    try {
-      const response = await axiosInstance.get('/auth/sessions');
-      setSessions(response?.data?.data || []);
-    } catch (error) {
-      Toast.error(error?.response?.data?.message || 'Failed to load sessions.');
-    }
-  }, []);
-
   useEffect(() => {
     loadProfile();
   }, [loadProfile]);
-
-  useEffect(() => {
-    if (activeTab === 'Sessions') loadSessions();
-  }, [activeTab, loadSessions]);
 
   const preferencesDirty = useMemo(
     () => initialPreferences && JSON.stringify(preferences) !== initialPreferences,
@@ -161,63 +159,35 @@ export default function MyAccount() {
     }
   };
 
-  const revokeSession = async (session) => {
-    try {
-      const response = await axiosInstance.delete(`/auth/sessions/${session.sessionId}`);
-      if (response?.data?.currentSessionRevoked) {
-        reauthenticate('Current session revoked.');
-        return;
-      }
-      Toast.success('Session revoked.');
-      await loadSessions();
-    } catch (error) {
-      Toast.error(error?.response?.data?.message || 'Failed to revoke session.');
-    }
-  };
-
-  const logoutEverywhere = async () => {
-    const confirmed = await Toast.promise('Sign out every device, including this one?', {
-      title: 'Sign out all sessions',
-      confirmLabel: 'Sign out all',
-      cancelLabel: 'Cancel',
-    });
-    if (!confirmed) return;
-    try {
-      const response = await axiosInstance.post('/auth/logout-all');
-      reauthenticate(response?.data?.message || 'All sessions signed out.');
-    } catch (error) {
-      Toast.error(error?.response?.data?.message || 'Failed to sign out sessions.');
-    }
-  };
-
   return (
-    <div className="grid h-full min-h-0 gap-5 lg:grid-cols-[240px_1fr]">
+    <div className="grid h-full min-h-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 lg:grid-cols-[240px_minmax(0,1fr)] lg:grid-rows-1 lg:gap-5">
       <aside className="rounded-xl border border-white-100 bg-white-100 p-3">
-        <div className="mb-4 px-2">
+        <div className="mb-2 px-2 lg:mb-4">
           <h1 className="text-lg font-semibold">My account</h1>
-          <p className="text-xs text-white-500">{profile.email}</p>
+          <p className="truncate text-xs text-white-600">{profile.email}</p>
         </div>
-        <nav className="space-y-1">
+        <nav aria-label="Account settings" className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
           {TABS.map((tab) => (
             <button
               key={tab}
               type="button"
-              onClick={() => setActiveTab(tab)}
+              aria-pressed={activeTab === tab}
+              onClick={() => selectTab(tab)}
               className={`w-full rounded-lg px-3 py-2 text-left text-sm ${
-                activeTab === tab ? 'bg-blue-500/10 text-blue-400' : 'hover:bg-white-100'
+                activeTab === tab ? 'bg-action/10 font-medium text-action' : 'hover:bg-white-100'
               }`}
             >
               {tab}
             </button>
           ))}
         </nav>
-        <div className="mt-6 border-t border-white-100 px-2 pt-4 text-xs text-white-500">
+        <div className="mt-2 flex flex-wrap gap-x-2 border-t border-white-100 px-2 pt-2 text-xs text-white-600 lg:mt-6 lg:block lg:pt-4">
           <div>{userContext.roleName || userContext.role}</div>
           <div>{userContext.companyName || 'No company selected'}</div>
         </div>
       </aside>
 
-      <section className="min-h-0 overflow-auto rounded-xl border border-white-100 bg-white-100 p-5">
+      <section className="min-h-0 overflow-auto rounded-xl border border-white-100 bg-white-100 p-3 sm:p-5">
         {loading && !profile.email ? <div className="text-white-500">Loading account…</div> : null}
 
         {activeTab === 'Profile' && (
@@ -315,35 +285,8 @@ export default function MyAccount() {
           </div>
         )}
 
-        {activeTab === 'Sessions' && (
-          <div>
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold">Active sessions</h2>
-                <p className="text-sm text-white-500">Review devices that can access your account.</p>
-              </div>
-              <button type="button" className="btn-danger px-3 py-2" onClick={logoutEverywhere}>Sign out all</button>
-            </div>
-            <div className="space-y-2">
-              {sessions.map((session) => (
-                <div key={session.sessionId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white-100 p-4">
-                  <div>
-                    <div className="font-medium">
-                      {session.device || 'Unknown device'}
-                      {session.current && <span className="ml-2 text-xs text-emerald-400">Current session</span>}
-                    </div>
-                    <div className="text-xs text-white-500">
-                      {session.ip || 'Unknown IP'} · Started {formatDateTime(session.createdAt, 'Unknown')} · Expires {formatDateTime(session.expiresAt, 'Unknown')}
-                    </div>
-                  </div>
-                  <button type="button" className="btn-secondary px-3 py-1.5" onClick={() => revokeSession(session)}>
-                    Revoke
-                  </button>
-                </div>
-              ))}
-              {!sessions.length && <div className="rounded-xl border border-white-100 p-5 text-white-500">No refresh sessions found.</div>}
-            </div>
-          </div>
+        {activeTab === 'Devices' && (
+          <ActiveSessions userId={userContext.userId} onSignedOut={reauthenticate} />
         )}
 
         {activeTab === 'Preferences' && (

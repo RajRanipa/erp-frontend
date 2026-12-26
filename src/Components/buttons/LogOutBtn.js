@@ -29,7 +29,12 @@ export default function LogOutBtn({ variant = 'icon', className = '' }) {
                 Toast.error(res?.data?.message || 'Logout failed. Please try again.');
             }
         } catch (err) {
-            console.error('Logout error:', err);
+            if (err.response?.data?.code === 'LOGOUT_LOCAL_ONLY') {
+                clearUserContext();
+                Toast.error(err.response.data.message);
+                router.replace('/login');
+                return;
+            }
             Toast.error('Failed to logout. Please try again.');
         }
     };

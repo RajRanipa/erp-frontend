@@ -145,7 +145,9 @@ const session = typeof window === 'undefined' ? null : createSessionRefresh(wind
 });
 
 export const startAccessTokenTimer = () => session?.start();
-export const setAccessTokenExpireAt = (expiry) => session?.setExpiry(expiry);
+// Called only after an interactive login or a workspace switch. Routine
+// refreshes update scheduling without disturbing other tabs.
+export const setAccessTokenExpireAt = (expiry) => session?.replaceLogin(expiry);
 export const clearAccessTokenTimer = () => session?.clear();
 export const restoreSession = async () => {
   const observed = session.snapshot();
@@ -164,9 +166,14 @@ export const restoreSession = async () => {
 
 // Let any pending renewal finish setting its HttpOnly cookies before logging out.
 export const logoutSession = () => session.withLock(async () => {
-  const response = await api.post('/auth/logout');
-  if (response.data?.status) session.clear();
-  return response;
+  try {
+    const response = await api.post('/auth/logout');
+    if (response.data?.status) session.clear();
+    return response;
+  } catch (error) {
+    if (error.response?.data?.code === 'LOGOUT_LOCAL_ONLY') session.clear();
+    throw error;
+  }
 });
 
 api.interceptors.request.use((config) => {
@@ -189,7 +196,17 @@ refreshApi.interceptors.response.use(
 const publicAuth = /^\/auth\/(login|signup|password-reset|logout|refresh-token|invite|accept-invite|decline-invite)(?:[/?]|$)/;
 
 api.interceptors.response.use(
-  normalizeAxiosResponse,
+  (response) => {
+    normalizeAxiosResponse(response);
+    // Cookies can survive a restart even when the non-secret timer hint is
+    // missing. Restore the schedule using the server-verified access expiry.
+    if (session && response.config?.url === '/auth/checkAuth' &&
+        response.config._sessionGeneration === session.generation &&
+        response.data?.accessTokenExpireAt && !session.snapshot()) {
+      session.setExpiry(response.data.accessTokenExpireAt);
+    }
+    return response;
+  },
   async (error) => {
     normalizeAxiosError(error);
     const request = error.config;
