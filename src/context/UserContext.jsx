@@ -42,7 +42,7 @@ const getInitialState = () => {
 export const UserProvider = ({ children }) => {
   // 2. Initialize with the default state on both server and client
   const [userState, setUserState] = useState(defaultUserState);
-  const [sessionVerified, setSessionVerified] = useState(false);
+  const [sessionStatus, setSessionStatus] = useState('unchecked');
   const [permissionsNeedsRefresh, setPermissionsNeedsRefresh] = useState(false);
   
   // 3. Add a state to track if we're mounted on the client
@@ -85,10 +85,10 @@ export const UserProvider = ({ children }) => {
   }, []);
   const setSessionUser = useCallback((user) => {
     setUserContext(user);
-    setSessionVerified(true);
+    setSessionStatus('verified');
   }, [setUserContext]);
   const clearUserContext = useCallback(() => {
-    setSessionVerified(false);
+    setSessionStatus('signed-out');
     setUserState(defaultUserState);
     if (typeof window !== 'undefined') {
       try {
@@ -100,7 +100,6 @@ export const UserProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    if (!isMounted) return undefined;
     const handleForcedLogout = () => {
       clearUserContext();
       if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
@@ -109,7 +108,7 @@ export const UserProvider = ({ children }) => {
     };
     window.addEventListener('auth:logout', handleForcedLogout);
     return () => window.removeEventListener('auth:logout', handleForcedLogout);
-  }, [clearUserContext, isMounted]);
+  }, [clearUserContext]);
 
   const markPermissionsForRefresh = useCallback(() => {
     setPermissionsNeedsRefresh(true);
@@ -153,7 +152,7 @@ export const UserProvider = ({ children }) => {
 
   const value = {
     ...userState,
-    sessionVerified,
+    sessionStatus,
     setSessionUser,
     userName: formatDisplayName(userState.userName) || null,
     permissionsNeedsRefresh,

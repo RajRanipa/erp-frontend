@@ -4,6 +4,7 @@ import { Toast } from "@/Components/toast";
 import { useUser } from '@/context/UserContext';
 import { axiosInstance } from "@/lib/axiosInstance";
 import { useRouter } from 'next/navigation';
+import { loginDestination } from './loginDestination.mjs';
 
 export async function loadSessionUser(signal) {
   const { data } = await axiosInstance.get('/auth/checkAuth', { signal });
@@ -37,12 +38,12 @@ export function useCheckAuth() {
         router.push('/setup');
         return;
       }
-      const next = new URLSearchParams(window.location.search).get('next');
+      const next = loginDestination(new URLSearchParams(window.location.search).get('next'), window.location.origin);
       const { permissions } = user;
       const salesOnlyLanding = !user.isOwner &&
         !permissions.includes('dashboard:read') && !permissions.includes('dashboard:full') &&
         ['salesorders:submit', 'salesorders:manage', 'salesorders:full'].some(permission => permissions.includes(permission));
-      if (next?.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && new URL(next, window.location.origin).origin === window.location.origin) {
+      if (next) {
         router.push(next);
       } else {
         router.push(salesOnlyLanding ? '/sales-orders' : '/dashboard');

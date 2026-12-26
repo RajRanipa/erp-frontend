@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
+import { loginDestination } from './utils/loginDestination.mjs';
 
 const ACCESS_COOKIE_NAME = 'accessToken';
 const JWT_SECRET = process.env.JWT_ACCESS_SECRET;
@@ -134,8 +135,17 @@ function firstAllowedRoute(perms = [], isOwner = false) {
   return '/403';
 }
 
-export async function middleware(request) {
+function redirectToLogin(request) {
   const { pathname, search } = request.nextUrl;
+  const url = new URL('/login', request.url);
+  if (pathname !== '/login') url.searchParams.set('next', pathname + search);
+  // Only the API can validate and rotate the HttpOnly refresh cookie.
+  if (request.cookies.get('refreshToken')?.value) url.searchParams.set('restore', '1');
+  return NextResponse.redirect(url);
+}
+
+export async function middleware(request) {
+  const { pathname, searchParams, origin } = request.nextUrl;
   // Allow static assets and Next internals
   if (isStaticAsset(pathname)) return NextResponse.next();
 
@@ -148,35 +158,38 @@ export async function middleware(request) {
   const tokenCookie = request.cookies.get(ACCESS_COOKIE_NAME);
   const token = tokenCookie?.value || null;
 
+  // The API may have rejected a revoked session before the access JWT expires.
+  if (pathname === '/login' && searchParams.get('reason') === 'session-expired') {
+    return NextResponse.next();
+  }
+
+  // Reopening the ERP through its Login button should resume an idle session too.
+  // Leave explicit sign-in, reset and one-shot recovery URLs alone.
+  const resumeLogin = pathname === '/login' && !request.nextUrl.search &&
+    request.cookies.get('refreshToken')?.value;
+
   // If user visits /login or /signup and already has a token, redirect based on setup & permissions
   if ((pathname === '/login' || pathname === '/signup') && token) {
     try {
       const { payload } = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
       const isSetupCompleted = !!payload.isSetupCompleted;
       const perms = Array.isArray(payload.permissions) ? payload.permissions : [];
-      const target = isSetupCompleted ? firstAllowedRoute(perms, Boolean(payload.isOwner)) : '/setup';
+      const next = loginDestination(searchParams.get('next'), origin);
+      const target = isSetupCompleted ? next || firstAllowedRoute(perms, Boolean(payload.isOwner)) : '/setup';
       return NextResponse.redirect(new URL(target, request.url));
     } catch {
-      // invalid/expired token - allow them to see login/signup
-      return NextResponse.next();
+      return resumeLogin ? redirectToLogin(request) : NextResponse.next();
     }
   }
 
   // Allow general public routes (non-auth) without token
 
   if (isPublicPath) {
-    return NextResponse.next();
+    return resumeLogin ? redirectToLogin(request) : NextResponse.next();
   }
 
   // Protected routes require a token
-  if (!token) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    if (pathname && pathname !== '/') {
-      url.searchParams.set('next', pathname + (search || ''));
-    }
-    return NextResponse.redirect(url);
-  }
+  if (!token) return redirectToLogin(request);
 
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(JWT_SECRET));
@@ -233,10 +246,7 @@ export async function middleware(request) {
 
     return response;
   } catch {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    url.search = '';
-    return NextResponse.redirect(url);
+    return redirectToLogin(request);
   }
 }
 

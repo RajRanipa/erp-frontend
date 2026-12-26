@@ -2,7 +2,7 @@
 import React from 'react';
 import { useRouter } from 'next/navigation';
 import { Toast } from '@/Components/toast';
-import { axiosInstance, clearAccessTokenTimer } from '@/lib/axiosInstance';
+import { logoutSession } from '@/lib/axiosInstance';
 import { cn } from '@/utils/cn';
 import { logoutIcon } from '@/utils/SVG';
 import { useUser } from '@/context/UserContext';
@@ -20,9 +20,8 @@ export default function LogOutBtn({ variant = 'icon', className = '' }) {
         if (!ok) return;
 
         try {
-            const res = await axiosInstance.post('/auth/logout');
+            const res = await logoutSession();
             if (res?.data?.status === true) {
-                clearAccessTokenTimer();
                 clearUserContext();
                 Toast.info('You have been logged out.');
                 router.replace('/login');

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { useUser } from '@/context/UserContext';
 import { axiosInstance, startAccessTokenTimer } from '@/lib/axiosInstance';
+import LogOutBtn from '@/Components/buttons/LogOutBtn';
 import WizardShell from './components/WizardShell';
 import { Toast } from '@/Components/toast';
 
@@ -224,11 +225,6 @@ export default function SetupPage() {
     }
   }
 
-  const handleLogout = () => {
-    const res = axiosInstance.post('/auth/logout');
-    // console.log('res', res);
-  } 
-
   const renderBody = () => {
     if (!mounted) {
       return null; // or a skeletal placeholder div
@@ -256,7 +252,7 @@ export default function SetupPage() {
     <div className="p-4 w-full h-full overflow-hidden text-primary-text flex flex-col">
       <div className='flex items-center justify-between py-2'>
         <h1 className='px-4 py-2 text-2xl font-medium'>Setup your company details</h1>
-        <button className='btn-most' onClick={handleLogout}>log out</button>
+        <LogOutBtn variant="text" className="btn-most" />
       </div>
       {renderBody()}
     </div>

@@ -2,7 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
-import { axiosInstance, setAccessTokenExpireAt } from '@/lib/axiosInstance';
+import Loading from '@/Components/Loading';
+import StatusNotice from '@/Components/StatusNotice';
+import { axiosInstance, getApiErrorMessage, restoreSession, setAccessTokenExpireAt } from '@/lib/axiosInstance';
+import { sessionRejected } from '@/lib/sessionRefresh.mjs';
 import { useCheckAuth } from '@/utils/checkAuth';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import EmailVerify from '@/Components/email-verify/EmailVerify';
@@ -21,11 +24,34 @@ const LoginContent = () => {
   const [emailError, setEmailError] = useState('');
   const [error, setError] = useState('');
   const { checkAuth } = useCheckAuth();
+  const [restore, setRestore] = useState('checking');
 
   // authMode: 'password' | 'otp'
   const [authMode, setAuthMode] = useState('password');
   // otpStep (only used when authMode === 'otp'): 'email' | 'otp'
   const [otpStep, setOtpStep] = useState('email');
+
+  useEffect(() => {
+    if (restore !== 'checking') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('restore') !== '1') {
+      setRestore('login');
+      return;
+    }
+    let active = true;
+    restoreSession()
+      .then(() => {
+        if (!active) return;
+        // Re-enter middleware once. If the cookie didn't stick, show login
+        // instead of bouncing between the protected URL and the refresh flow.
+        url.searchParams.set('restore', 'done');
+        window.location.replace(url.href);
+      })
+      .catch(error => {
+        if (active) setRestore(sessionRejected(error) ? 'login' : 'unavailable');
+      });
+    return () => { active = false; };
+  }, [restore]);
 
   // Prefill email from query param (e.g. redirected from signup)
   useEffect(() => {
@@ -78,8 +104,7 @@ const LoginContent = () => {
         await checkAuth();
       }
     } catch (err) {
-      console.error('Login error:', err);
-      setError(err?.response?.data?.message || 'Login failed');
+      setError(getApiErrorMessage(err, 'Login failed'));
     } finally {
       setLoading(false);
     }
@@ -129,6 +154,18 @@ const LoginContent = () => {
       setOtpStep('email');
     }
   };
+
+  if (restore !== 'login') return (
+    <div className="min-h-screen flex items-center justify-center bg-primary p-4">
+      {restore === 'checking' ? <Loading text="Checking your session…" /> : (
+        <StatusNotice severity="error">
+          Unable to reconnect to the ERP.{' '}
+          <button type="button" className="underline" onClick={() => setRestore('checking')}>Retry</button>{' '}
+          <button type="button" className="underline" onClick={() => setRestore('login')}>Sign in</button>
+        </StatusNotice>
+      )}
+    </div>
+  );
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-primary p-4">

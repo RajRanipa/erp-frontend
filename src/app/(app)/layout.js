@@ -11,7 +11,7 @@ import { loadSessionUser } from "@/utils/checkAuth";
 
 export default function AppLayout({ children }) {
     const [open, setOpen] = useState(false);
-    const { sessionVerified, setSessionUser } = useUser();
+    const { sessionStatus, setSessionUser } = useUser();
     const [sessionError, setSessionError] = useState(false);
 
     useEffect(() => {
@@ -19,7 +19,8 @@ export default function AppLayout({ children }) {
     }, []);
 
     useEffect(() => {
-        if (sessionVerified || sessionError) return;
+        // A logout must not start another account check while navigating away.
+        if (sessionStatus !== 'unchecked' || sessionError) return;
         const controller = new AbortController();
         loadSessionUser(controller.signal)
             .then(user => {
@@ -29,7 +30,7 @@ export default function AppLayout({ children }) {
                 if (!controller.signal.aborted) setSessionError(true);
             });
         return () => controller.abort();
-    }, [sessionVerified, sessionError, setSessionUser]);
+    }, [sessionStatus, sessionError, setSessionUser]);
 
     if (sessionError) return (
         <StatusNotice severity="error">
@@ -37,7 +38,7 @@ export default function AppLayout({ children }) {
             <button type="button" className="underline" onClick={() => setSessionError(false)}>Retry</button>
         </StatusNotice>
     );
-    if (!sessionVerified) return null;
+    if (sessionStatus !== 'verified') return null;
 
     return (
         <div className="flex flex-col h-[100dvh] min-h-[100dvh] overflow-hidden mobile-safe-bottom">
