@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
-import SelectInput from '@/Components/inputs/SelectInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
@@ -18,7 +17,6 @@ export default function CreateProductionOrderPage() {
   const { can } = useAuthz();
   const { list: warehouses } = useWarehouses();
   const [bomResult, setBomResult] = useState(null);
-  const [outputFamily, setOutputFamily] = useState('BOARD');
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     outputItemId: '',
@@ -33,7 +31,7 @@ export default function CreateProductionOrderPage() {
     if (!outputItemId) return;
     const controller = new AbortController();
     axiosInstance.get('/api/manufacturing/orders/bom-options', {
-      params: { outputFamilyCode: outputFamily, outputItemId },
+      params: { outputFamilyCode: 'MODULE', outputItemId },
       signal: controller.signal,
     }).then(response => {
       if (controller.signal.aborted) return;
@@ -44,7 +42,7 @@ export default function CreateProductionOrderPage() {
       setBomResult({ outputItemId, error: error?.response?.data?.message || 'Unable to load the BOM' });
     });
     return () => controller.abort();
-  }, [outputFamily, outputItemId]);
+  }, [outputItemId]);
 
   const selectedBom = bomResult?.outputItemId === outputItemId ? bomResult : null;
   const activeBom = selectedBom?.bom;
@@ -71,27 +69,24 @@ export default function CreateProductionOrderPage() {
   return (
     <form onSubmit={submit} className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold">New Production Order</h1>
+        <h1 className="text-xl font-semibold">New Module Order</h1>
         <p className="mt-1 text-sm text-secondary-text">
-          The selected item’s active BOM sets the material and packing requirements for this order.
+          The Module’s active BOM sets the material and packing requirements. Board customer orders start in{' '}
+          {can('salesorders:submit') ? <Link className="text-action hover:underline" href="/sales-orders/create">Sales Orders</Link> : 'Sales Orders'}.
         </p>
       </div>
       <div className="grid grid-cols-1 gap-x-5 rounded-xl border border-white-100 p-5 md:grid-cols-2">
-        <SelectInput label="Output type" name="outputFamily" value={outputFamily} required
-          options={[{ value: 'BOARD', label: 'Board' }, { value: 'MODULE', label: 'Module' }]}
-          onChange={event => { setOutputFamily(event.target.value); setBomResult(null); set('outputItemId', ''); }} />
         <ItemSelectInput
-          key={outputFamily}
-          label={outputFamily === 'BOARD' ? 'Board item' : 'Module item'}
+          label="Module item"
           name="outputItemId"
-          placeholder={outputFamily === 'BOARD' ? 'Search Board items' : 'Search Module items'}
+          placeholder="Search Module items"
           value={form.outputItemId}
           onChange={event => {
             if (event.target.value === outputItemId) return;
             setBomResult(null);
             set('outputItemId', event.target.value);
           }}
-          filters={{ manufacturable: true, familyCode: outputFamily }}
+          filters={{ manufacturable: true, familyCode: 'MODULE' }}
           required
         />
         <CustomInput

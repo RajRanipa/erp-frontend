@@ -30,3 +30,19 @@ export function OrderStatus({ order }) {
     {statuses[order.status] || order.status || 'Confirmed'}
   </span>;
 }
+
+const fulfillmentLabels = {
+  AVAILABLE: 'Available',
+  IN_PRODUCTION_QUEUE: 'In production queue',
+  NEEDS_PRODUCTION_PLANNING: 'Needs production planning',
+};
+
+export function FulfillmentStatus({ status }) {
+  if (!fulfillmentLabels[status]) return null;
+  const color = status === 'AVAILABLE' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+    : status === 'IN_PRODUCTION_QUEUE' ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+    : 'bg-amber-500/15 text-amber-800 dark:text-amber-300';
+  return <span className={`inline-flex w-fit rounded-full px-2.5 py-1 text-xs font-semibold ${color}`}>
+    {fulfillmentLabels[status]}
+  </span>;
+}

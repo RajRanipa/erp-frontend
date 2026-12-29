@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import useAuthz from '@/hooks/useAuthz';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
-import { endpoint, OrderStatus, panel, primary, root, secondary, useSalesData } from './ui';
+import { endpoint, FulfillmentStatus, OrderStatus, panel, primary, root, secondary, useSalesData } from './ui';
 
 export default function SalesOrders() {
   const { can } = useAuthz();
@@ -69,6 +69,7 @@ export default function SalesOrders() {
         <div><p className="text-xs font-medium">{order.number}</p><h2 className="text-lg font-semibold">{order.customerName}</h2>
           <p className="text-sm">{order.lines.length} product {order.lines.length === 1 ? 'line' : 'lines'}{order.requestedDispatchDate ? ` · Requested ${formatDate(order.requestedDispatchDate)}` : ''}</p></div>
         <div className="grid justify-items-start gap-1 sm:justify-items-end"><OrderStatus order={order} />
+          <FulfillmentStatus status={order.fulfillmentStatus} />
           {order.status === 'CONFIRMED' && !order.customerReady && <span className="text-xs text-amber-700 dark:text-amber-300">Customer setup needed</span>}
         </div>
       </Link>

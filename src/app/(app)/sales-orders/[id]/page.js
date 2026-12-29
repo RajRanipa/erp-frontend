@@ -15,7 +15,7 @@ import useAuthz from '@/hooks/useAuthz';
 import { packingCapacity, packingTypeName } from '@/utils/packingDisplay.mjs';
 import { orderLineKey } from '@/utils/salesOrderPacking.mjs';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
-import { endpoint, OrderStatus, panel, primary, root, salesRequestId, secondary, useSalesData } from '../ui';
+import { endpoint, FulfillmentStatus, OrderStatus, panel, primary, root, salesRequestId, secondary, useSalesData } from '../ui';
 
 function DispatchForm({ order, onClose }) {
   const router = useRouter();
@@ -83,7 +83,7 @@ export default function SalesOrderDetail() {
     {!order && !message && <p role="status">Loading sales order…</p>}
     {order && <>
       <header className={`${panel} space-y-2`}>
-        <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold">{order.number}</h1><OrderStatus order={order} /></div>
+        <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold">{order.number}</h1><OrderStatus order={order} /><FulfillmentStatus status={order.fulfillmentStatus} /></div>
         <p className="text-lg font-medium">{order.customerName}</p>
         {order.requestedDispatchDate && <p>Requested dispatch: {formatDate(order.requestedDispatchDate)}</p>}
         {order.transportName && <p>Transporter: {order.transportName}</p>}
@@ -107,7 +107,10 @@ export default function SalesOrderDetail() {
               <p className="text-xs text-secondary-text">Product SKU: {line.sku}</p>
               {type && <p className="text-sm"><span className="font-medium">{type}</span>{capacity && <span className="text-secondary-text"> · {capacity}</span>}</p>}
             </div>
-            <p className="font-semibold">{line.quantity} {line.baseUom}</p>
+            <div className="grid content-start gap-1 sm:justify-items-end">
+              <p className="font-semibold">{line.quantity} {line.baseUom}</p>
+              <FulfillmentStatus status={line.fulfillmentStatus} />
+            </div>
           </li>;
         })}</ul>
       </section>

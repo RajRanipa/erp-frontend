@@ -76,12 +76,12 @@ export default function ProductionOrdersPage() {
         <div>
           <h1 className="text-xl font-semibold">Production Orders</h1>
           <p className="mt-1 text-sm text-secondary-text">
-            Follow Board batches and Module material issues.
+            Follow Board production and Module material issues. New Board orders start in Sales Orders.
           </p>
         </div>
         {can('production:create') && (
           <NavLink href="/manufacturing/orders/create" type="button">
-            New Production Order
+            New Module Order
           </NavLink>
         )}
       </div>

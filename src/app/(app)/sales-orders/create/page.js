@@ -21,6 +21,7 @@ import { cn } from '@/utils/cn';
 const searchItems = ({ search }, signal) => apiClient.get('/api/inventory/stock', { params: { view: 'sales-picker', search }, signal });
 const blank = key => ({ key, itemId: '', quantity: '', item: null, packingOptionId: '' });
 const completeLine = line => Boolean(line.itemId) && validStockQuantity(line.quantity, line.item)
+  && !line.item?.packingSetupRequired
   && (!line.item?.packingOptions?.length || Boolean(findPackingChoice(line.item, line.packingOptionId)));
 
 export default function NewSalesOrder() {
@@ -50,6 +51,10 @@ export default function NewSalesOrder() {
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
+    if (lines.some(line => line.item?.packingSetupRequired)) {
+      setError('Set up an approved packing option for each product that requires one.');
+      return;
+    }
     if (lines.some(line => !completeLine(line))) {
       setError('Complete the item, packing and quantity on each product line.');
       return;
@@ -109,7 +114,7 @@ export default function NewSalesOrder() {
   if (!allowed) return <p className="p-5">Sales order submission access is required.</p>;
   return <section className="space-y-5 flex flex-col gap-3">
     <Link className={cn(secondary, "w-fit")} href={root}>← Sales Orders</Link>
-    <header><h1 className="text-2xl font-semibold">New sales order</h1><p className="mt-1 text-sm">Send the confirmed order to the office. Stock is issued when dispatch is completed.</p></header>
+    <header><h1 className="text-2xl font-semibold">New sales order</h1><p className="mt-1 text-sm">You can order finished goods before stock is available. Stock is issued when dispatch is completed.</p></header>
     <form className="space-y-4 flex flex-col gap-3" onSubmit={submit}>
       <section className={panel}>
         <h2 className="mb-2 font-semibold">Customer</h2>
@@ -141,6 +146,7 @@ export default function NewSalesOrder() {
             </div>
             <OrderPackingChoice item={line.item} name={`packing-${line.key}`} value={line.packingOptionId}
               unavailable={unavailable} onChange={event => changePacking(line.key, event.target.value)} />
+            {line.item?.packingSetupRequired && <StatusNotice severity="error">Set up an approved packing option for this item before submitting the order.</StatusNotice>}
             {(canAddVariant || lines.length > 1) && <div className="flex flex-wrap items-center gap-2">
               {canAddVariant && <button type="button" className={secondary} disabled={lines.length >= 30 || lines.some(row => !completeLine(row))}
                 onClick={() => addLine(line.item)}>Add another packing</button>}
