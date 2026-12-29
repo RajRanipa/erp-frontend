@@ -273,6 +273,7 @@ export default function RolePermissionsPage() {
                                 className="cursor-pointer rounded-inherit w-fit"
                                 value={permission.key}
                                 label={permission.label}
+                                info={permission.key === 'gateway:replay' ? permission.description : undefined}
                               />
                             </label>
                           ))}

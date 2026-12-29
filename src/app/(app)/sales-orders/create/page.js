@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
-import ItemSelectInput, { ItemStockAvailability } from '@/Components/inputs/ItemSelectInput';
+import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 import SelectInput from '@/Components/inputs/SelectInput';
 import CustomInput from '@/Components/inputs/CustomInput';
 import TextArea from '@/Components/inputs/TextArea';
@@ -13,6 +13,7 @@ import useAuthz from '@/hooks/useAuthz';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
 import { validStockQuantity, wholeStockQuantity } from '@/utils/inventoryDisplay';
 import { endpoint, panel, root, salesRequestId, secondary, useSalesData } from '../ui';
+import { cn } from '@/utils/cn';
 
 const searchItems = ({ search }, signal) => apiClient.get('/api/inventory/stock', { params: { view: 'sales-picker', search }, signal });
 const blank = key => ({ key, itemId: '', quantity: '', item: null, packingOptionId: '' });
@@ -51,7 +52,7 @@ export default function NewSalesOrder() {
       return { itemId, quantity: Number(quantity), ...(option && { packingOptionId, packingOptionRevision: option.revision }) };
     });
     if (lines.some(line => !completeLine(line))) {
-      setError('Choose the item, its available packing option and a quantity in the stock unit.');
+      setError('Choose the item, its packing option and a quantity in the stock unit.');
       return;
     }
     if (new Set(items.map(line => [line.itemId, line.packingOptionId].join('/'))).size !== items.length) {
@@ -73,10 +74,10 @@ export default function NewSalesOrder() {
   }
 
   if (!allowed) return <p className="p-5">Sales order submission access is required.</p>;
-  return <section className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-    <Link className={secondary} href={root}>← Sales Orders</Link>
+  return <section className="space-y-5 flex flex-col gap-3">
+    <Link className={cn(secondary, "w-fit")} href={root}>← Sales Orders</Link>
     <header><h1 className="text-2xl font-semibold">New sales order</h1><p className="mt-1 text-sm">Send the confirmed order to the office. Stock is issued when dispatch is completed.</p></header>
-    <form className="space-y-4" onSubmit={submit}>
+    <form className="space-y-4 flex flex-col gap-3" onSubmit={submit}>
       <section className={panel}>
         <h2 className="mb-2 font-semibold">Customer</h2>
         <label className="mb-3 flex w-fit items-center gap-2 text-sm"><input type="checkbox" checked={newCustomer} onChange={event => setNewCustomer(event.target.checked)} /> New customer (name only)</label>
@@ -107,7 +108,6 @@ export default function NewSalesOrder() {
                 label: `${option.label} · ${option.unitsPerPack} ${line.item.baseUom} per pack` }))}
               onChange={event => setLines(current => current.map(row => row.key === line.key
                 ? { ...row, packingOptionId: event.target.value } : row))} />}
-            {line.item && <div className="-mt-2 mb-3"><ItemStockAvailability item={line.item} /></div>}
           </div>
           <CustomInput type="number" min={wholeStockQuantity(line.item) ? 1 : 0.000001} step={wholeStockQuantity(line.item) ? 1 : 0.000001} label={line.item?.baseUom ? `Quantity (${line.item.baseUom})` : 'Quantity'} name={`quantity-${line.key}`} value={line.quantity} required
             onChange={event => setLines(current => current.map(row => row.key === line.key ? { ...row, quantity: event.target.value } : row))} />
@@ -125,7 +125,7 @@ export default function NewSalesOrder() {
         <TextArea label="Order notes" name="notes" maxLength={500} value={form.notes} onChange={change('notes')} />
       </section>
       {error && <p className="text-red-500" role="alert">{error}</p>}
-      <SubmitButton label="Confirm and send to office" loading={busy} />
+      <SubmitButton label="Confirm and send to office" loading={busy} className='w-fit'/>
     </form>
   </section>;
 }

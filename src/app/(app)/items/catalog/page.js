@@ -176,7 +176,7 @@ export default function ItemMasterCatalogPage() {
     {
       key: 'specification',
       header: 'Specification',
-      render: row => <ItemSpecifications item={row} dimensionsFirst />,
+      render: row => <ItemSpecifications item={row} empty="—" />,
     },
     {
       key: 'uom',

@@ -5,6 +5,8 @@ import { formatDisplayName } from '@/utils/displayName.mjs';
 
 import { useEffect, useState } from 'react';
 import { axiosInstance, getApiErrorMessage } from '@/lib/axiosInstance';
+import ItemSpecifications from '@/Components/Items/ItemSpecifications';
+import { isCoreSpecification } from '@/utils/itemSpecifications.mjs';
 import SerialBarcode from '../../components/SerialBarcode';
 
 const specificationValue = specification => {
@@ -44,20 +46,21 @@ export default function InventorySerialDetailsPage({ params }) {
     return () => { active = false; };
   }, [params]);
 
+  const attributes = (trace?.product?.specifications || []).filter(specification => !isCoreSpecification(specification.code));
   return (
-    <main className="max-h-screen bg-[#f3f6f8] px-4 py-10 text-slate-900 overflow-hidden flex justify-center">
-      <div className="max-w-3xl rounded-3xl bg-white flex-1 shadow-xl overflow-hidden shadow-slate-200/70 flex flex-col">
+    <main className="flex max-h-screen justify-center overflow-hidden bg-secondary px-4 py-10 text-primary-text">
+      <div className="flex max-w-3xl flex-1 flex-col overflow-hidden rounded-3xl border border-color-200 bg-most shadow-xl">
         <header className="bg-slate-950 px-6 py-8 text-white md:px-10">
           <p className="text-xs font-semibold uppercase tracking-[0.25em] text-emerald-400">Internal inventory</p>
           <h1 className="mt-3 text-2xl font-semibold">Serial details</h1>
           <p className="mt-2 font-mono text-lg tracking-widest text-slate-300">{serialNo}</p>
         </header>
-        {loading && <div className="p-10 text-center text-slate-500">Verifying serial…</div>}
+        {loading && <div className="p-10 text-center text-secondary-text">Verifying serial…</div>}
         {!loading && error && (
           <div className="p-10 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-2xl text-red-600">×</div>
             <h2 className="mt-4 text-xl font-semibold">Serial not verified</h2>
-            <p className="mt-2 text-slate-500">{error}</p>
+            <p className="mt-2 text-secondary-text">{error}</p>
           </div>
         )}
         {!loading && trace && (
@@ -70,11 +73,11 @@ export default function InventorySerialDetailsPage({ params }) {
                     <span>✓</span> Authentic serial
                   </div>
                   <h2 className="mt-4 text-2xl font-semibold">{formatDisplayName(trace.product?.name)}</h2>
-                  <p className="mt-1 text-slate-500">SKU {trace.product?.sku}</p>
+                  <p className="mt-1 text-secondary-text">SKU {trace.product?.sku}</p>
                 </div>
                 <SerialBarcode serialNo={trace.serialNo} />
               </div>
-              <span className=" w-full border-t-1 border-slate-200"></span>
+              <span className="w-full border-t border-color-200"></span>
               <dl className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
                 {[
                   ['Manufacturer', trace.manufacturerName],
@@ -85,21 +88,22 @@ export default function InventorySerialDetailsPage({ params }) {
                   ['Quality', trace.qualityStatus],
                 ].map(([label, value]) => (
                   <div key={label}>
-                    <dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-wider text-secondary-text">{label}</dt>
                     <dd className="mt-1 text-base font-medium">{value}</dd>
                   </div>
                 ))}
               </dl>
               <section>
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-400">Product specification</h3>
-                <div className="mt-3 overflow-hidden rounded-xl border border-slate-200">
-                  {(trace.product?.specifications || []).map((specification, index) => (
-                    <div key={specification.code} className={`flex justify-between gap-4 px-4 py-3 ${index ? 'border-t border-slate-200' : ''}`}>
-                      <span className="text-slate-500">{specification.label}</span>
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-secondary-text">Product specification</h3>
+                <ItemSpecifications item={trace.product} className="mt-3" includeExtras={false} />
+                {attributes.length > 0 && <div className="mt-3 overflow-hidden rounded-xl border border-color-200">
+                  {attributes.map((specification, index) => (
+                    <div key={specification.code} className={`flex justify-between gap-4 px-4 py-3 ${index ? 'border-t border-color-200' : ''}`}>
+                      <span className="text-secondary-text">{specification.label}</span>
                       <span className="text-right font-medium">{specificationValue(specification)}</span>
                     </div>
                   ))}
-                </div>
+                </div>}
               </section>
             </div>
             </div>

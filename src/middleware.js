@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import { loginDestination } from './utils/loginDestination.mjs';
+import { operationsPermissions } from './utils/inventoryOperations.mjs';
 
 const ACCESS_COOKIE_NAME = 'accessToken';
 const JWT_SECRET = process.env.JWT_ACCESS_SECRET;
+const OWNER_ONLY = Symbol('owner-only');
 
 // ---------- Public & Static ----------
 const PUBLIC_PATHS = [
@@ -33,15 +35,15 @@ const ROUTE_PERM = [
   { route: '/sales', perm: ['sales:read', 'sales:post', 'sales:reverse', 'sales:gst', 'sales:close'] },
   { route: '/sales-orders/create', perm: 'salesorders:submit' },
   { route: '/inventory', perm: 'inventory:read' },
+  { route: '/inventory/operations', perm: operationsPermissions },
   { route: '/inventory/dispatch', perm: 'dispatch:manage' },
   { route: '/procurement', perm: 'procurement:read' },
   { route: '/procurement/orders/new', perm: 'procurement:create' },
   { route: '/procurement/receipts/new', perm: 'procurement:receive' },
   { route: '/procurement/returns/new', perm: 'procurement:return' },
   { route: '/procurement/invoices/new', perm: 'procurement:invoice' },
-  { route: '/items', perm: 'items:read' },
+  { route: '/items', perm: OWNER_ONLY },
   { route: '/items/boms', perm: 'bom:read' },
-  { route: '/items/catalog/create', perm: 'items:create' },
   { route: '/manufacturing', perm: 'manufacturing:read' },
   { route: '/manufacturing/boms', perm: 'bom:read' },
   { route: '/manufacturing/recipes', perm: 'bom:read' },
@@ -79,7 +81,7 @@ const DYNAMIC_ROUTE_PERM = [
 
 function hasPermission(perm, perms = [], isOwner = false) {
   if (isOwner) return true;
-  if (!perm) return false;
+  if (!perm || perm === OWNER_ONLY) return false;
   const allowedSet = new Set(perms);
 
   const checkOne = (single) => {

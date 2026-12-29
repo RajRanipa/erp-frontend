@@ -2,14 +2,15 @@
 
 import { formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
-import { mapDimension } from '@/utils/FGP';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
+import ItemSpecifications from '@/Components/Items/ItemSpecifications';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import Table from '@/Components/layout/Table';
+import StatusNotice from '@/Components/StatusNotice';
 import { Toast } from '@/Components/toast';
 import { axiosInstance } from '@/lib/axiosInstance';
 import { useWarehouses } from '@/hooks/useWarehouses';
@@ -18,6 +19,7 @@ import useAuthz from '@/hooks/useAuthz';
 import ApprovedPackForm from '../components/ApprovedPackForm';
 import SerialLabels from '../components/SerialLabels';
 import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
+import { inventoryOperations } from '@/utils/inventoryOperations.mjs';
 
 const requestKey = prefix =>
   `${prefix}:${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`}`;
@@ -31,6 +33,10 @@ const inventoryItems = { inventory: true };
 const productionItems = { ...inventoryItems, manufacturable: true };
 const searchPackingProducts = (params, signal) => axiosInstance.get('/api/inventory/packing-products', { params, signal });
 const packagingItems = { ...inventoryItems, itemClassCode: 'PACKAGING' };
+const campaignOption = campaign => ({
+  value: String(campaign._id),
+  label: `${campaign.name} · Running`,
+});
 
 function parseUnitLines(value, defaultManufacturedAt) {
   const rows = String(value || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
@@ -50,20 +56,17 @@ function parseUnitLines(value, defaultManufacturedAt) {
 
 export default function InventoryOperationsPage() {
   const { can } = useAuthz();
-  const canReceiveProduction = can('inventory:receipt');
-  const canAdjust = can('inventory:adjust');
-  const canPack = can('inventory:repack');
-  const canIssue = can('inventory:issue');
-  const canTransfer = can('inventory:transfer');
-  const { list: warehouses } = useWarehouses();
-  const [tab, setTab] = useState('MANUAL_PRODUCTION');
+  const [requestedTab, setTab] = useState(null);
+  const { tabs, tab, canReplayGateway, needsWarehouses, needsStock, needsCampaigns, needsRecovery } =
+    inventoryOperations(can, requestedTab);
+  const { list: warehouses } = useWarehouses({ enabled: needsWarehouses });
   const [itemById, setItemById] = useState(() => new Map());
   const rememberItem = useCallback(item => {
     if (item?._id) setItemById(current => new Map(current).set(String(item._id), item));
   }, []);
   const [stock, setStock] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
-  const [gatewayRecovery, setGatewayRecovery] = useState({ records: [], total: 0 });
+  const [gatewayRecovery, setGatewayRecovery] = useState({ records: [], total: 0, campaigns: [] });
   const [loadingRecovery, setLoadingRecovery] = useState(false);
   const [selectedRecoveryIds, setSelectedRecoveryIds] = useState([]);
   const [recoveryCampaignId, setRecoveryCampaignId] = useState('');
@@ -94,9 +97,6 @@ export default function InventoryOperationsPage() {
     itemId: '', fromWarehouseId: '', toWarehouseId: '', quantity: '', note: '',
   });
 
-  const needsStock = (tab === 'PACK' && canPack) || (tab === 'ISSUE' && canIssue);
-  const needsCampaigns = canReceiveProduction && ['MANUAL_PRODUCTION', 'GATEWAY_RECOVERY'].includes(tab);
-  const needsRecovery = canReceiveProduction && tab === 'GATEWAY_RECOVERY';
   const load = useCallback(async signal => {
     if (needsRecovery) setLoadingRecovery(true);
     try {
@@ -116,29 +116,25 @@ export default function InventoryOperationsPage() {
       if (recoveryResponse) setGatewayRecovery({
         records: recoveryResponse.data?.records || [],
         total: Number(recoveryResponse.data?.total || 0),
+        campaigns: canReplayGateway ? recoveryResponse.data?.campaigns || [] : [],
       });
     } catch (error) {
       if (!signal?.aborted) Toast.error(apiMessage(error, 'Unable to load inventory operations'));
     } finally {
       if (needsRecovery && !signal?.aborted) setLoadingRecovery(false);
     }
-  }, [needsStock, needsCampaigns, needsRecovery]);
+  }, [needsStock, needsCampaigns, needsRecovery, canReplayGateway]);
   useEffect(() => {
     const request = new AbortController();
     load(request.signal);
     return () => request.abort();
   }, [load]);
   useEffect(() => {
-    const allowedTabs = [
-      canReceiveProduction && 'MANUAL_PRODUCTION',
-      canReceiveProduction && 'GATEWAY_RECOVERY',
-      canAdjust && 'OPENING_ADJUSTMENT',
-      canPack && 'PACK',
-      canIssue && 'ISSUE',
-      canTransfer && 'TRANSFER',
-    ].filter(Boolean);
-    if (allowedTabs.length && !allowedTabs.includes(tab)) setTab(allowedTabs[0]);
-  }, [tab, canReceiveProduction, canAdjust, canPack, canIssue, canTransfer]);
+    if (!needsRecovery || !canReplayGateway) {
+      setSelectedRecoveryIds([]);
+      setRecoveryCampaignId('');
+    }
+  }, [needsRecovery, canReplayGateway]);
   useEffect(() => {
     if (!warehouses.length) return;
     const warehouseId = String(warehouses[0]._id);
@@ -187,10 +183,6 @@ export default function InventoryOperationsPage() {
   const selectedTransferItem = itemById.get(transfer.itemId);
   const receiptIsSerialized = isSerialized(selectedReceiptItem);
   const warehouseOptions = warehouses.map(row => ({ value: String(row._id), label: row.name }));
-  const campaignOptions = campaigns.map(campaign => ({
-    value: String(campaign._id),
-    label: `${campaign.name} · Running`,
-  }));
 
   const packingBuckets = (itemId, warehouseId) => {
     const totals = new Map();
@@ -202,14 +194,13 @@ export default function InventoryOperationsPage() {
         value: key,
         name: row.lotId?.packingLabel || 'Unpacked',
         quantity: 0,
-        uom: row.baseUom,
       };
       current.quantity += Number(row.available || 0);
       totals.set(key, current);
     }
     return [...totals.values()].filter(row => row.quantity > 0).map(row => ({
       value: row.value,
-      label: `${row.name} · ${row.quantity} ${row.uom} available`,
+      label: row.name,
     }));
   };
   const sourcePackingOptions = packingBuckets(packing.itemId, packing.warehouseId);
@@ -390,6 +381,7 @@ export default function InventoryOperationsPage() {
   }, []);
 
   const replaySelectedGatewayRecords = async () => {
+    if (!needsRecovery || !canReplayGateway || replayingGateway) return;
     if (!selectedRecoveryIds.length) {
       Toast.error('Select at least one gateway production record');
       return;
@@ -420,7 +412,7 @@ export default function InventoryOperationsPage() {
   };
 
   const gatewayRecoveryColumns = useMemo(() => [
-    {
+    canReplayGateway && {
       key: 'select',
       header: '',
       render: row => (
@@ -450,12 +442,7 @@ export default function InventoryOperationsPage() {
       render: row => (
         <div className="text-sm">
           <div>{formatDisplayName(row.itemId?.name) || `Gateway product ${row.productCode}`}</div>
-          <div className="text-xs text-secondary-text">
-            {row.temperatureValue} °C · {row.densityValue} kg/m³
-            {row.dimensions
-              ? ` · ${mapDimension({ ...row.dimensions, unit: 'mm' })}`
-              : row.sizeCode > 0 ? ` · Size code ${row.sizeCode}` : ''}
-          </div>
+          <ItemSpecifications item={row} className="text-xs" includeExtras={false} empty="—" />
         </div>
       ),
     },
@@ -496,25 +483,18 @@ export default function InventoryOperationsPage() {
         </div>
       ),
     },
-  ], [selectedRecoveryIds, toggleRecoveryRecord]);
+  ].filter(Boolean), [canReplayGateway, selectedRecoveryIds, toggleRecoveryRecord]);
 
-  const tabs = [
-    canReceiveProduction && ['MANUAL_PRODUCTION', 'Manual Production Receipt'],
-    canReceiveProduction && ['GATEWAY_RECOVERY', 'Gateway Recovery'],
-    canAdjust && ['OPENING_ADJUSTMENT', 'Opening Stock / Adjustment'],
-    canPack && ['PACK', 'Packing'],
-    canIssue && ['ISSUE', 'Issue / Sell'],
-    canTransfer && ['TRANSFER', 'Transfer'],
-  ].filter(Boolean);
+  if (!tabs.length) return <StatusNotice>You do not have access to inventory operations.</StatusNotice>;
 
   return (
     <div className="space-y-5 flex flex-col gap-3">
       <div>
         <h1 className="text-xl font-semibold">Inventory Operations</h1>
-        <p className="mt-1 text-sm text-secondary-text">
+        {needsCampaigns && <p className="mt-1 text-sm text-secondary-text">
           Use manual production only as a controlled fallback. Purchased raw and packing materials
           are received through Procurement → Goods Receipts.
-        </p>
+        </p>}
       </div>
       {createdSerials.length > 0 && (
         <SerialLabels serials={createdSerials} onClose={() => setCreatedSerials([])} />
@@ -530,7 +510,7 @@ export default function InventoryOperationsPage() {
         ))}
       </div>
 
-      {tab === 'MANUAL_PRODUCTION' && canReceiveProduction && (
+      {tab === 'MANUAL_PRODUCTION' && (
         <form onSubmit={receive} className="space-y-5 rounded-xl border border-white-100 p-5">
           <div>
             <h2 className="font-semibold">Manual Production Receipt</h2>
@@ -576,7 +556,7 @@ export default function InventoryOperationsPage() {
               name="receiptCampaign"
               value={receipt.campaignId}
               onChange={event => setReceipt(current => ({ ...current, campaignId: event.target.value }))}
-              options={campaignOptions}
+              options={campaigns.map(campaignOption)}
               placeholder="Select campaign"
               required
             />
@@ -684,31 +664,30 @@ export default function InventoryOperationsPage() {
         </form>
       )}
 
-      {tab === 'GATEWAY_RECOVERY' && canReceiveProduction && (
+      {needsRecovery && (
         <section className="space-y-5 rounded-xl border border-white-100 p-5">
           <div>
             <h2 className="font-semibold">Gateway Inventory Recovery</h2>
             <p className="mt-1 text-sm text-secondary-text">
-              Retry production already saved by the PLC but not posted to stock. This runs the
-              same atomic logic as the live gateway: accepted Blanket rolls consume one Plastic
-              Bag and become packed; rejected rolls remain unpacked and unavailable.
+              {gatewayRecovery.total} pending · The gateway saved these production records, but they have not posted to stock.
             </p>
           </div>
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-            This does not create duplicate production. The original gateway idempotency key is
-            reused, and successfully posted records disappear from this list.
-          </div>
-          <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
+          {canReplayGateway && (
+            <StatusNotice>
+              Correct the cause before retrying. A retry uses the original weighing and skips records already posted.
+            </StatusNotice>
+          )}
+          {canReplayGateway && <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
             <AdaptiveSelectInput
               label="Replacement Campaign (only for missing links)"
               name="gatewayRecoveryCampaign"
               value={recoveryCampaignId}
               onChange={event => setRecoveryCampaignId(event.target.value)}
-              options={campaignOptions}
+              options={gatewayRecovery.campaigns.map(campaignOption)}
               placeholder="Select a running Campaign when required"
             />
             <div className="text-sm text-secondary-text">
-              {selectedRecoveryIds.length} selected · {gatewayRecovery.total} total need attention
+              {selectedRecoveryIds.length} selected
             </div>
             <div className="flex flex-wrap justify-end gap-2">
               <button
@@ -735,7 +714,7 @@ export default function InventoryOperationsPage() {
                 {replayingGateway ? 'Retrying…' : 'Retry selected'}
               </button>
             </div>
-          </div>
+          </div>}
           <Table
             columns={gatewayRecoveryColumns}
             data={gatewayRecovery.records}
@@ -747,7 +726,7 @@ export default function InventoryOperationsPage() {
         </section>
       )}
 
-      {tab === 'OPENING_ADJUSTMENT' && canAdjust && (
+      {tab === 'OPENING_ADJUSTMENT' && (
         <form onSubmit={postOpeningAdjustment} className="space-y-5 rounded-xl border border-white-100 p-5">
           <div>
             <h2 className="font-semibold">Opening Stock / Adjustment</h2>
@@ -909,7 +888,7 @@ export default function InventoryOperationsPage() {
         </form>
       )}
 
-      {tab === 'PACK' && canPack && (
+      {tab === 'PACK' && (
         <section className="space-y-5 rounded-xl border border-white-100 p-5">
           <h2 className="font-semibold">Pack finished stock</h2>
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
@@ -1042,7 +1021,7 @@ export default function InventoryOperationsPage() {
         </section>
       )}
 
-      {tab === 'ISSUE' && canIssue && (
+      {tab === 'ISSUE' && (
         <form onSubmit={issueStock} className="space-y-5 rounded-xl border border-white-100 p-5">
           <h2 className="font-semibold">Issue or sell stock</h2>
           <div className="grid grid-cols-1 gap-x-4 md:grid-cols-3">
@@ -1102,7 +1081,7 @@ export default function InventoryOperationsPage() {
         </form>
       )}
 
-      {tab === 'TRANSFER' && canTransfer && (
+      {tab === 'TRANSFER' && (
         <form onSubmit={transferStock} className="space-y-5 rounded-xl border border-white-100 p-5">
           <div>
             <h2 className="font-semibold">Warehouse transfer</h2>

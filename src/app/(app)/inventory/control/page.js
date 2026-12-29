@@ -3,6 +3,7 @@
 import { formatDateTime } from '@/utils/date.mjs';
 import { formatDisplayName } from '@/utils/displayName.mjs';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
+import ItemSpecifications from '@/Components/Items/ItemSpecifications';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CustomInput from '@/Components/inputs/CustomInput';
@@ -10,10 +11,7 @@ import Table from '@/Components/layout/Table';
 import { Toast } from '@/Components/toast';
 import { axiosInstance } from '@/lib/axiosInstance';
 import useAuthz from '@/hooks/useAuthz';
-import {
-  formatInventoryQuantity,
-  formatItemSpecification,
-} from '@/utils/inventoryDisplay';
+import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
 
 const money = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -123,11 +121,7 @@ export default function InventoryControlPage() {
     {
       key: 'specification',
       header: 'Specification',
-      render: row => (
-        <span className="text-sm text-secondary-text">
-          {formatItemSpecification(row.itemId)}
-        </span>
-      ),
+      render: row => <ItemSpecifications item={row.itemId} empty="—" />,
     },
     {
       key: 'warehouse',
@@ -231,11 +225,7 @@ export default function InventoryControlPage() {
     {
       key: 'specification',
       header: 'Specification',
-      render: row => (
-        <span className="text-sm text-secondary-text">
-          {formatItemSpecification(row.item)}
-        </span>
-      ),
+      render: row => <ItemSpecifications item={row.item} empty="—" />,
     },
     { key: 'packing', header: 'Packing Type' },
     { key: 'warehouse', header: 'Warehouse', render: row => row.warehouse?.name || '—' },

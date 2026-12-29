@@ -10,6 +10,7 @@ import SerialLabels from '../components/SerialLabels';
 import CustomInput from '@/Components/inputs/CustomInput';
 import AdaptiveSelectInput from '@/Components/inputs/AdaptiveSelectInput';
 import DateInput from '@/Components/inputs/DateInput';
+import ItemSpecifications from '@/Components/Items/ItemSpecifications';
 
 export default function InventorySerialRegistryPage() {
   const [serials, setSerials] = useState([]);
@@ -227,6 +228,7 @@ export default function InventorySerialRegistryPage() {
                   <td className="p-3 font-mono font-medium">{serial.serialNo}</td>
                   <td className="p-3">
                     <p>{formatDisplayName(serial.itemId?.name) || '—'}</p>
+                    <ItemSpecifications item={serial.traceSnapshot || serial.itemId} includeExtras={false} />
                     <p className="text-xs text-secondary-text">{serial.itemId?.sku || '—'}</p>
                   </td>
                   <td className="p-3">

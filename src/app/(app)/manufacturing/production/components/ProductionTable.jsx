@@ -2,8 +2,10 @@
 
 import { useMemo } from 'react';
 import Table from '@/Components/layout/Table';
-import { mapDimension, mapPacking, mapTemperature } from '@/utils/FGP';
+import { ItemSpecificationField } from '@/Components/Items/ItemSpecifications';
+import { mapPacking } from '@/utils/FGP';
 import { formatDisplayName } from '@/utils/displayName.mjs';
+import { itemSpecificationText } from '@/utils/itemSpecifications.mjs';
 import { useHighlight } from '@/hooks/useHighlight';
 
 /**
@@ -32,16 +34,8 @@ export default function ProductionTable({
     const str = (v) => (v == null ? '' : String(v)).toLowerCase();
 
     return rows.filter((r) => {
-      const item = r.itemId || {};
-      const familyStr = r?.family ? `${r.family}` : '';
-      const tempStr = item?.temperature
-        ? `${item.temperature?.value ?? ''} ${item.temperature?.unit ?? ''}`
-        : '';
-      const denStr = item?.density
-        ? `${item.density?.value ?? ''} ${item.density?.unit ?? ''}`
-        : '';
-      const dimension = r.dimension || item.dimension;
-      const dimStr = dimension ? mapDimension(dimension) : '';
+      const item = r.item || r.itemId || {};
+      const familyStr = String(r.family?._id ?? r.family ?? '');
       const pack = item?.packing || {};
       const packStr = [
         pack?.name,
@@ -51,10 +45,9 @@ export default function ProductionTable({
       ]
         .filter(Boolean)
         .join(' ');
-      const nameStr = item?.name || ''; // if we want to filter by name as well latter we can use this
       const gradeStr = item?.grade || '';
 
-      const haystack = [tempStr, denStr, dimStr, packStr, gradeStr]
+      const haystack = [itemSpecificationText({ ...item, ...r }), packStr, gradeStr, item.name]
         .map(str)
         .join(' | ');
 
@@ -83,28 +76,19 @@ export default function ProductionTable({
         key: 'temperature',
         header: 'Temperature',
         sortable: true,
-        render: (r) =>
-          r.temperature
-            ? mapTemperature(r.temperature)
-            : '—',
+        render: r => <ItemSpecificationField item={r} field="temperature" />,
       },
       {
         key: 'density',
         header: 'Density',
         sortable: true,
-        render: (r) =>
-          r.density
-            ? `${r.density?.value} ${r.density?.unit}`
-            : '—',
+        render: r => <ItemSpecificationField item={r} field="density" />,
       },
       {
         key: 'dimension',
         header: 'Dimension',
         sortable: true,
-        render: (r) =>
-          r.dimension
-            ? mapDimension(r?.dimension)
-            : '—',
+        render: r => <ItemSpecificationField item={r} field="dimensions" />,
       },
       {
         key: 'packing',

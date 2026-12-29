@@ -4,10 +4,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
 
-export function useWarehouses({ minimal = true } = {}) {
+export function useWarehouses({ minimal = true, enabled = true } = {}) {
   const [state, setState] = useState({ loading: true, list: [], error: null });
 
   const fetchWarehouses = useCallback(async () => {
+    if (!enabled) return;
     try {
       setState(s => ({ ...s, loading: true, error: null }));
       const params = new URLSearchParams();
@@ -27,7 +28,7 @@ export function useWarehouses({ minimal = true } = {}) {
         error: { cause: err, message: getApiErrorMessage(err, 'Failed to load warehouses.') },
       });
     }
-  }, [minimal]);
+  }, [minimal, enabled]);
 
   useEffect(() => { fetchWarehouses(); }, [fetchWarehouses]);
 

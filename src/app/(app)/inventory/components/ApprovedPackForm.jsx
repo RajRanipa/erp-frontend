@@ -80,6 +80,9 @@ export default function ApprovedPackForm({ item, options, warehouses, defaultWar
       </div>
       {tracked && <TextArea label="Unit serial numbers" name="packingSerials" placeholder="Scan or enter one serial per line"
         value={serials} onChange={event => setSerials(event.target.value)} required />}
+      {tracked && <p className="text-sm text-secondary-text">
+        Use the same selected product and current packing type for every serial. Add a different packing type in a separate operation.
+      </p>}
       {selected && <p className={duplicates || quantity > selected.unitsPerPack ? 'text-error' : 'text-sm'}>
         {duplicates ? 'A serial appears more than once.' : `${quantity || 0} of ${selected.unitsPerPack} units. `}
         {selected.outerItemId && `One ${selected.outerItemId.sku} will be issued for this pack.`}

@@ -7,18 +7,18 @@ import useAuthz from '@/hooks/useAuthz';
 import { addIcon } from '@/utils/SVG';
 
 export default function ItemsLayout({ children }) {
-  const { can } = useAuthz();
+  const { can, isOwner } = useAuthz();
 
   return (
     <>
-      <DisplayBar title="Items" href={can('items:read') ? '/items' : '/items/boms'}>
+      <DisplayBar title="Items" href={isOwner ? '/items' : '/items/boms'}>
         <nav className="flex gap-4" aria-label="Item categories">
-          {can('items:read') && <NavLink href="/items/catalog" matchPrefix>Item Master</NavLink>}
+          {isOwner && <NavLink href="/items/catalog" matchPrefix>Item Master</NavLink>}
           {can('bom:read') && <NavLink href="/items/boms" matchPrefix>BOMs</NavLink>}
         </nav>
 
         <div className="flex gap-2">
-          {can('items:create') && (
+          {isOwner && (
             <NavLink href="/items/catalog/create" type="button">
               <span className="flex items-center gap-2">
                 {addIcon()} Create Item

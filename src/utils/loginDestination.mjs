@@ -6,3 +6,12 @@ export function loginDestination(next, origin) {
       ['/login', '/signup'].includes(url.pathname)) return null;
   return url.pathname + url.search + url.hash;
 }
+
+export function defaultLoginRoute({ isOwner, permissions = [] }) {
+  if (isOwner || permissions.includes('dashboard:read') || permissions.includes('dashboard:full')) return '/dashboard';
+  if (['salesorders:submit', 'salesorders:manage', 'salesorders:full'].some(key => permissions.includes(key))) {
+    return '/sales-orders';
+  }
+  if (permissions.includes('gateway:read') || permissions.includes('gateway:full')) return '/inventory/operations';
+  return '/dashboard';
+}

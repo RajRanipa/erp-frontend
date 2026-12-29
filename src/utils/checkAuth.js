@@ -4,7 +4,7 @@ import { Toast } from "@/Components/toast";
 import { useUser } from '@/context/UserContext';
 import { axiosInstance } from "@/lib/axiosInstance";
 import { useRouter } from 'next/navigation';
-import { loginDestination } from './loginDestination.mjs';
+import { defaultLoginRoute, loginDestination } from './loginDestination.mjs';
 
 export async function loadSessionUser(signal) {
   const { data } = await axiosInstance.get('/auth/checkAuth', { signal });
@@ -39,15 +39,7 @@ export function useCheckAuth() {
         return;
       }
       const next = loginDestination(new URLSearchParams(window.location.search).get('next'), window.location.origin);
-      const { permissions } = user;
-      const salesOnlyLanding = !user.isOwner &&
-        !permissions.includes('dashboard:read') && !permissions.includes('dashboard:full') &&
-        ['salesorders:submit', 'salesorders:manage', 'salesorders:full'].some(permission => permissions.includes(permission));
-      if (next) {
-        router.push(next);
-      } else {
-        router.push(salesOnlyLanding ? '/sales-orders' : '/dashboard');
-      }
+      router.push(next || defaultLoginRoute(user));
     } catch (err) {
       Toast.error(err?.response?.data?.message || 'Failed to check authentication. Please try again.');
       console.error('getUser error:', err);

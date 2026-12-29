@@ -30,13 +30,3 @@ export function OrderStatus({ order }) {
     {statuses[order.status] || order.status || 'Confirmed'}
   </span>;
 }
-
-export function lineSpec(line) {
-  const fields = new Map((line.attributes || []).map(attribute => [attribute.code, attribute]));
-  const attribute = (code, unit) => {
-    const field = fields.get(code);
-    return field?.displayValue || (field?.normalizedValue ? `${field.normalizedValue} ${field.unit || unit}` : '');
-  };
-  const dims = ['length', 'width', 'thickness'].map(code => fields.get(code)?.normalizedValue);
-  return [attribute('classification_temperature', '°C'), attribute('density', 'kg/m³'), dims.every(Boolean) ? `${dims.join(' × ')} ${fields.get('length')?.unit || 'mm'}` : ''].filter(Boolean).join(' · ');
-}

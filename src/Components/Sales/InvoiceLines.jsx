@@ -9,7 +9,9 @@ import { wholeStockQuantity } from '@/utils/inventoryDisplay';
 
 async function searchItems({ search = '' }, signal) {
   const { data } = await apiClient.get('/api/sales/items', { params: { search: search.slice(0, 100) }, signal });
-  return { data: data.map(row => ({ ...row, name: row.description || row.name, baseUom: row.unit })) };
+  return { data: data.map(row => ({
+    ...row, name: row.attributes?.length ? row.name : row.description || row.name, baseUom: row.unit,
+  })) };
 }
 
 export function serviceLine(key) {
@@ -18,7 +20,7 @@ export function serviceLine(key) {
 
 export function goodsLine(key, item = null) {
   return {
-    ...serviceLine(key), pending: true, item, itemId: item?._id || '', description: item?.name || '',
+    ...serviceLine(key), pending: true, item, itemId: item?._id || '', description: item?.description || item?.name || '',
     unit: item?.unit || '', quantity: '',
   };
 }

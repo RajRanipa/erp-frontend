@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import useAuthz from '@/hooks/useAuthz';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
+import ItemSpecifications from '@/Components/Items/ItemSpecifications';
 import { actionClass, DispatchBack, DispatchStatus, LoadProgress, needsScan, ordersEndpoint, panelClass, requiredScans, useDispatchData } from '../dispatch-ui';
 
 function Attribute({ label, children }) {
@@ -19,23 +20,14 @@ const lineKey = row => [row.itemId, row.packingOptionId].join('/');
 
 function ProductCard({ line, scans, status }) {
   const product = line.product || {};
-  const attrs = new Map((product.attributes || []).map(row => [row.code, row]));
-  const raw = code => attrs.get(code)?.normalizedValue ?? attrs.get(code)?.valueNumber;
-  const display = (code, unit) => attrs.get(code)?.displayValue || (raw(code) != null ? `${raw(code)} ${attrs.get(code).unit || unit}` : '');
-  const dimensions = ['length', 'width', 'thickness'].map(raw);
-  const temperature = Number(raw('classification_temperature'));
-  const tempColor = temperature === 1425 ? 'bg-red-500/15 text-red-700 dark:text-red-300' : temperature === 1260 ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300' : 'bg-current/10';
-  const tempDisplay = display('classification_temperature', '°C');
   const packing = line.packingLabels?.length ? line.packingLabels.join(' · ') : Array.isArray(line.packingLabels) && status === 'ASSIGNED' ? 'No matching stock' : 'Not recorded';
   const name = formatDisplayName(line.name || product.name) || 'Item';
   const completed = status === 'COMPLETED';
   const scannedItem = needsScan(line);
   return <article className={`${panelClass} min-w-0 space-y-4`}>
     <h3 className="break-words text-lg font-semibold">{name}</h3>
+    <ItemSpecifications item={product} includeExtras={false} />
     <dl className="space-y-1.5 text-sm">
-      <Attribute label="Temperature">{tempDisplay && <span className={`rounded-full px-2 py-0.5 ${tempColor}`}>{tempDisplay}</span>}</Attribute>
-      <Attribute label="Density">{display('density', 'kg/m³')}</Attribute>
-      <Attribute label="Size">{dimensions.every(value => value != null && value !== '') ? `${dimensions.join(' × ')} ${attrs.get('length').unit || 'mm'}` : ''}</Attribute>
       {line.packingLabel && <Attribute label="Ordered packing">{line.packingLabel} · {line.unitsPerPack} {line.baseUom} per pack</Attribute>}
       {!line.packingOptionId && <Attribute label={completed ? 'Packing loaded' : 'Available packing'}>{packing}</Attribute>}
       {line.pickPacks?.length > 0 && <Attribute label={completed ? 'Lots issued' : 'Packs to load'}><ul>{line.pickPacks.map(pack =>

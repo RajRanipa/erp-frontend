@@ -68,7 +68,7 @@ export default function ChoppingBatchPage() {
           const key = `lot:${row._id}`;
           const lotNo = row.lotId?.lotNo;
           const maxQuantity = row.qualityStatus === 'REJECTED' ? Number(row.onHand) - Number(row.reserved || 0) : row.available;
-          const stockDetails = [lotNo, row.warehouseId?.name, `${maxQuantity} ${row.baseUom}`].filter(Boolean).join(' · ');
+          const stockDetails = [lotNo, row.warehouseId?.name].filter(Boolean).join(' · ');
           return {
             ...option,
             key,
@@ -265,7 +265,7 @@ export default function ChoppingBatchPage() {
                 required
               />
               <CustomInput
-                label={`Quantity${selected ? ` (max ${selected.maxQuantity})` : ''}`}
+                label={`Quantity${selected?.item?.baseUom ? ` (${selected.item.baseUom})` : ''}`}
                 name={`chopQty-${index}`}
                 type="number"
                 min="0.000001"
