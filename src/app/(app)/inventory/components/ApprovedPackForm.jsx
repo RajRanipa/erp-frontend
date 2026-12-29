@@ -7,6 +7,7 @@ import TextArea from '@/Components/inputs/TextArea';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import { Toast } from '@/Components/toast';
 import { axiosInstance } from '@/lib/axiosInstance';
+import { packingCapacity, packingTypeName } from '@/utils/packingDisplay.mjs';
 
 export default function ApprovedPackForm({ item, options, warehouses, defaultWarehouse, onPosted }) {
   const [optionId, setOptionId] = useState('');
@@ -39,7 +40,7 @@ export default function ApprovedPackForm({ item, options, warehouses, defaultWar
         serialNos, quantity, destinationBin, sourceLotNo: sourceLot.trim(), repack: operation === 'REPACK',
       });
       const receipt = response.data.entries?.find(row => row.direction === 'IN');
-      setLast(`${receipt?.lotNo || packNo} · ${quantity} ${item.baseUom} · ${selected.label}`);
+      setLast([`${receipt?.lotNo || packNo}`, `${quantity} ${item.baseUom}`, packingTypeName(selected)].filter(Boolean).join(' · '));
       Toast.success(response.api?.message || 'Pack posted');
       setPackNo('');
       setSourceLot('');
@@ -67,7 +68,7 @@ export default function ApprovedPackForm({ item, options, warehouses, defaultWar
           onChange={event => setMaterialsWarehouse(event.target.value)} options={warehouses} required />
         <AdaptiveSelectInput label="Approved packing" name="packingOption" value={optionId}
           onChange={event => setOptionId(event.target.value)} required options={active.map(row => ({
-            value: row._id, label: `${row.label} · ${row.unitsPerPack} ${item.baseUom}/pack`,
+            value: row._id, label: [packingTypeName(row) || 'Packing option', packingCapacity(row, item.baseUom)].filter(Boolean).join(' · '),
           }))} />
         <CustomInput label="New physical pack reference" name="packNo" placeholder="Unique number on the pack"
           value={packNo} onChange={event => setPackNo(event.target.value)} required />
@@ -85,7 +86,7 @@ export default function ApprovedPackForm({ item, options, warehouses, defaultWar
       </p>}
       {selected && <p className={duplicates || quantity > selected.unitsPerPack ? 'text-error' : 'text-sm'}>
         {duplicates ? 'A serial appears more than once.' : `${quantity || 0} of ${selected.unitsPerPack} units. `}
-        {selected.outerItemId && `One ${selected.outerItemId.sku} will be issued for this pack.`}
+        {selected.outerItemId && 'One outer packing unit will be issued for this pack.'}
       </p>}
       {operation === 'REPACK' && <p className="text-sm">Include the remaining contents of the old pack. Its used outer packaging stays consumed.</p>}
       <SubmitButton label="Post this pack" disabled={!allowed} loading={saving} />

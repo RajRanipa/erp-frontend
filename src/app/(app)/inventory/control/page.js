@@ -12,6 +12,7 @@ import { Toast } from '@/Components/toast';
 import { axiosInstance } from '@/lib/axiosInstance';
 import useAuthz from '@/hooks/useAuthz';
 import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
+import { packingInventoryLabel } from '@/utils/packingDisplay.mjs';
 
 const money = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -137,7 +138,7 @@ export default function InventoryControlPage() {
       key: 'packing',
       header: 'Packing',
       render: row => Number(row.available) <= 0 && row.lotId?.packingLabel?.trim().toLowerCase() === 'unpacked'
-        ? '—' : row.lotId?.packingLabel || '—',
+        ? '—' : packingInventoryLabel(row.lotId) || '—',
     },
     {
       key: 'processStatus',
@@ -227,7 +228,7 @@ export default function InventoryControlPage() {
       header: 'Specification',
       render: row => <ItemSpecifications item={row.item} empty="—" />,
     },
-    { key: 'packing', header: 'Packing Type' },
+    { key: 'packing', header: 'Packing Type', render: row => packingInventoryLabel(row.packing) || '—' },
     { key: 'warehouse', header: 'Warehouse', render: row => row.warehouse?.name || '—' },
     { key: 'onHand', header: 'On hand', align: 'right', render: row => `${formatInventoryQuantity(row.onHand)} ${row.uom}` },
     { key: 'available', header: 'Available', align: 'right', render: row => `${formatInventoryQuantity(row.available)} ${row.uom}` },

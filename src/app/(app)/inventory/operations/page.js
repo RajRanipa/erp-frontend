@@ -20,6 +20,7 @@ import ApprovedPackForm from '../components/ApprovedPackForm';
 import SerialLabels from '../components/SerialLabels';
 import { formatInventoryQuantity } from '@/utils/inventoryDisplay';
 import { inventoryOperations } from '@/utils/inventoryOperations.mjs';
+import { packingInventoryLabel } from '@/utils/packingDisplay.mjs';
 
 const requestKey = prefix =>
   `${prefix}:${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`}`;
@@ -192,7 +193,7 @@ export default function InventoryOperationsPage() {
       const key = row.lotId?.packingKey || 'UNPACKED';
       const current = totals.get(key) || {
         value: key,
-        name: row.lotId?.packingLabel || 'Unpacked',
+        name: packingInventoryLabel(row.lotId) || (key === 'UNPACKED' ? 'Unpacked' : 'Packing type not recorded'),
         quantity: 0,
       };
       current.quantity += Number(row.available || 0);

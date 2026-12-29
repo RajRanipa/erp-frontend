@@ -8,6 +8,8 @@ import { useParams } from 'next/navigation';
 import useAuthz from '@/hooks/useAuthz';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
 import ItemSpecifications from '@/Components/Items/ItemSpecifications';
+import { packingCapacity, packingInventoryLabel, packingTypeName } from '@/utils/packingDisplay.mjs';
+import { orderLineKey } from '@/utils/salesOrderPacking.mjs';
 import { actionClass, DispatchBack, DispatchStatus, LoadProgress, needsScan, ordersEndpoint, panelClass, requiredScans, useDispatchData } from '../dispatch-ui';
 
 function Attribute({ label, children }) {
@@ -16,11 +18,14 @@ function Attribute({ label, children }) {
   </div>;
 }
 
-const lineKey = row => [row.itemId, row.packingOptionId].join('/');
+const lineKey = row => orderLineKey(row.itemId, row.packingOptionId || row.packingBomId);
 
 function ProductCard({ line, scans, status }) {
   const product = line.product || {};
-  const packing = line.packingLabels?.length ? line.packingLabels.join(' · ') : Array.isArray(line.packingLabels) && status === 'ASSIGNED' ? 'No matching stock' : 'Not recorded';
+  const recordedTypes = (Array.isArray(line.packingLabels) ? line.packingLabels : []).map(packingInventoryLabel).filter(Boolean);
+  const packing = recordedTypes.length ? [...new Set(recordedTypes)].join(', ')
+    : Array.isArray(line.packingLabels) && status === 'ASSIGNED' ? 'No matching stock' : 'Not recorded';
+  const orderedPacking = [packingTypeName(line), packingCapacity(line, line.baseUom)].filter(Boolean).join(' · ');
   const name = formatDisplayName(line.name || product.name) || 'Item';
   const completed = status === 'COMPLETED';
   const scannedItem = needsScan(line);
@@ -28,8 +33,8 @@ function ProductCard({ line, scans, status }) {
     <h3 className="break-words text-lg font-semibold">{name}</h3>
     <ItemSpecifications item={product} includeExtras={false} />
     <dl className="space-y-1.5 text-sm">
-      {line.packingLabel && <Attribute label="Ordered packing">{line.packingLabel} · {line.unitsPerPack} {line.baseUom} per pack</Attribute>}
-      {!line.packingOptionId && <Attribute label={completed ? 'Packing loaded' : 'Available packing'}>{packing}</Attribute>}
+      {orderedPacking && <Attribute label="Ordered packing">{orderedPacking}</Attribute>}
+      {!(line.packingOptionId || line.packingBomId) && <Attribute label={completed ? 'Packing loaded' : 'Available packing'}>{packing}</Attribute>}
       {line.pickPacks?.length > 0 && <Attribute label={completed ? 'Lots issued' : 'Packs to load'}><ul>{line.pickPacks.map(pack =>
         <li key={pack.lotNo}>{pack.lotNo} · {pack.quantity} {line.baseUom}</li>)}</ul></Attribute>}
       {line.pickPacks?.length === 0 && status === 'ASSIGNED' && <Attribute label="Packs to load">No whole packs match this quantity in the warehouse.</Attribute>}

@@ -12,6 +12,7 @@ import Table from '@/Components/layout/Table';
 import { Toast } from '@/Components/toast';
 import useAuthz from '@/hooks/useAuthz';
 import { axiosInstance, getApiEnvelope, getApiErrorMessage } from '@/lib/axiosInstance';
+import { packingTypeName } from '@/utils/packingDisplay.mjs';
 
 import { editPackingOption, packingMaterial, preparePackingOption } from './packingOptionForm.mjs';
 
@@ -89,9 +90,9 @@ export default function ItemPackingOptions({ item }) {
     {
       key: 'label', header: 'Packing choice', render: option => {
         const material = packingMaterial(option);
-        if (!material) return option.label;
-        return <div><div>{material.name}</div>
-          <div className="text-xs text-secondary-text">{material.sku}</div>
+        const type = packingTypeName(option) || 'Packing type not recorded';
+        if (!material) return type;
+        return <div><div>{type}</div>
           <ItemSpecifications item={material} /></div>;
       },
     },

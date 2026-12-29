@@ -12,6 +12,8 @@ import TextArea from '@/Components/inputs/TextArea';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import ItemSpecifications from '@/Components/Items/ItemSpecifications';
 import useAuthz from '@/hooks/useAuthz';
+import { packingCapacity, packingTypeName } from '@/utils/packingDisplay.mjs';
+import { orderLineKey } from '@/utils/salesOrderPacking.mjs';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
 import { endpoint, OrderStatus, panel, primary, root, salesRequestId, secondary, useSalesData } from '../ui';
 
@@ -95,10 +97,19 @@ export default function SalesOrderDetail() {
       </aside>}
       <section className={`${panel} space-y-3`}>
         <h2 className="font-semibold">Confirmed products</h2>
-        <ul className="divide-y divide-current/15">{order.lines.map(line => <li key={[line.itemId, line.packingOptionId].join('/')} className="flex flex-wrap justify-between gap-2 py-3">
-          <div><p className="font-medium">{formatDisplayName(line.name)}</p><ItemSpecifications item={line} includeExtras={false} /><p className="text-xs opacity-70">SKU: {line.sku}</p>{line.packingLabel && <p className="text-sm">{line.packingLabel} · {line.unitsPerPack} {line.baseUom} per pack</p>}</div>
-          <p className="font-semibold">{line.quantity} {line.baseUom}</p>
-        </li>)}</ul>
+        <ul className="divide-y divide-current/15">{order.lines.map(line => {
+          const type = packingTypeName(line);
+          const capacity = packingCapacity(line, line.baseUom);
+          return <li key={orderLineKey(line.itemId, line.packingOptionId || line.packingBomId)} className="flex flex-wrap justify-between gap-3 py-3">
+            <div className="min-w-0 space-y-1">
+              <p className="font-medium">{formatDisplayName(line.name)}</p>
+              <ItemSpecifications item={line} includeExtras={false} />
+              <p className="text-xs text-secondary-text">Product SKU: {line.sku}</p>
+              {type && <p className="text-sm"><span className="font-medium">{type}</span>{capacity && <span className="text-secondary-text"> · {capacity}</span>}</p>}
+            </div>
+            <p className="font-semibold">{line.quantity} {line.baseUom}</p>
+          </li>;
+        })}</ul>
       </section>
       {canAssign && showDispatch && <DispatchForm key={order._id} order={order} onClose={() => setShowDispatch(false)} />}
       <div className="flex flex-wrap gap-3">
