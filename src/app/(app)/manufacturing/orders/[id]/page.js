@@ -53,6 +53,10 @@ export default function ProductionOrderDetailPage({ params }) {
   if (!order) return <Loading variant="skeleton" className="h-64" />;
   const isBoardOrder = order.outputItemId?.familyId?.code === 'BOARD';
   const isModuleOrder = order.outputItemId?.familyId?.code === 'MODULE';
+  const hasReleaseMaterials = order.materials?.some(material => material.stage === 'RELEASE');
+  let releaseLabel = 'Release & consume raw materials';
+  if (isModuleOrder) releaseLabel = 'Release and issue Module materials';
+  if (isBoardOrder && !hasReleaseMaterials) releaseLabel = 'Release order';
 
   const lotColumns = [
     { key: 'lotNo', header: 'Lot' },
@@ -178,7 +182,7 @@ export default function ProductionOrderDetailPage({ params }) {
         {canUpdate && order.status === 'DRAFT' && (
           <SubmitButton
             type="button"
-            label={isModuleOrder ? 'Release and issue Module materials' : 'Release & consume raw materials'}
+            label={releaseLabel}
             loading={busy === 'release'}
             onClick={() => post('release', {}, 'release')}
           />

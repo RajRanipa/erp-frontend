@@ -333,6 +333,12 @@ export default function ItemBoms({ item = null }) {
               output basis quantity. Accepted PLC rolls will consume this material automatically.
             </p>
           )}
+          {outputFamily === 'BOARD' && (
+            <p className="rounded-lg border border-blue-500/30 bg-blue-500/5 p-3 text-sm text-secondary-text">
+              Add a plastic bag and a corrugated box. Set “Consume at” to Packing for both.
+              Raw materials are optional and can be added in a later revision.
+            </p>
+          )}
           {!form.components.length ? (
             <p className="rounded-lg border border-white-100 p-3 text-sm text-secondary-text">
               Add at least one material or packing item.
