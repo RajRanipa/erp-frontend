@@ -251,7 +251,7 @@ export default function RolePermissionsPage() {
                       <div key={module} className="rounded-xl border border-white-100 bg-black-300 p-3">
                         <div className="mb-3 flex items-center justify-between gap-2">
                           <div>
-                            <h3 className="font-medium capitalize">{module}</h3>
+                            <h3 className="font-medium capitalize">{module === 'board' ? 'Board Operations' : module}</h3>
                             <p className="text-xs text-white-500">{selectedCount} of {items.length} enabled</p>
                           </div>
                           {canUpdate && !selectedRole.isOwner && (
@@ -273,7 +273,7 @@ export default function RolePermissionsPage() {
                                 className="cursor-pointer rounded-inherit w-fit"
                                 value={permission.key}
                                 label={permission.label}
-                                info={permission.key === 'gateway:replay' ? permission.description : undefined}
+                                info={permission.key === 'gateway:replay' || permission.module === 'board' ? permission.description : undefined}
                               />
                             </label>
                           ))}

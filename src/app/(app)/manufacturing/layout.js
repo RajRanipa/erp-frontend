@@ -4,6 +4,7 @@ import DisplayBar from '@/Components/layout/DisplayBar';
 import DisplayMain from '@/Components/layout/DisplayMain';
 import NavLink from '@/Components/NavLink';
 import useAuthz from '@/hooks/useAuthz';
+import { boardPlanReads, boardWorkReads } from '@/utils/boardPermissions.mjs';
 
 export default function ManufacturingLayout({ children }) {
   const { can } = useAuthz();
@@ -15,8 +16,8 @@ export default function ManufacturingLayout({ children }) {
           {can('campaigns:read') ? <NavLink href="/manufacturing/campaigns" matchPrefix>Campaigns</NavLink> : null}
           {can('production:read') ? <NavLink href="/manufacturing/mixing-batches" matchPrefix>Mixing Batches</NavLink> : null}
           {can('production:create') ? <NavLink href="/manufacturing/chopping" matchPrefix>Chopping</NavLink> : null}
-          {can('production:read') ? <NavLink href="/manufacturing/orders" matchPrefix>Production Orders</NavLink> : null}
-          {can('production:read') ? <NavLink href="/manufacturing/work" matchPrefix>Production Work</NavLink> : null}
+          {can('production:read') || boardPlanReads.some(can) ? <NavLink href="/manufacturing/orders" matchPrefix>Production Orders</NavLink> : null}
+          {can('production:read') || boardWorkReads.some(can) ? <NavLink href="/manufacturing/work" matchPrefix>Production Work</NavLink> : null}
         </nav>
         <div>
           {can('campaigns:create') ? (

@@ -1,4 +1,5 @@
 'use client';
+import { manufacturingReads } from '@/utils/boardPermissions.mjs';
 import React from 'react';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
@@ -41,6 +42,7 @@ const Sidebar = ({ open, setOpen }) => {
   const pathname = usePathname();
   const { permissions = [], can, isOwner } = useAuthz();
   const canReadInventory = can('inventory:read');
+  const canOpenManufacturing = manufacturingReads.some(permission => can(permission));
 
   // Memoize sidebar list
   const fullsidebarList = useMemo(
@@ -51,14 +53,15 @@ const Sidebar = ({ open, setOpen }) => {
       { name: 'Inventory', href: canReadInventory ? '/inventory' : '/inventory/operations', icon: '📦', permissionsAny: operationsPermissions },
       { name: isOwner ? 'Items' : 'BOMs', href: isOwner ? '/items' : '/items/boms', icon: '📂', permission: 'bom:read' },
       { name: 'Procurement', href: '/procurement', icon: '🛒', permission: 'procurement:read' },
-      { name: 'Manufacturing', href: '/manufacturing', icon: '🏭', permission: 'manufacturing:read' },
+      { name: 'Manufacturing', href: canOpenManufacturing ? '/manufacturing' : '/manufacturing/chopping',
+        icon: '🏭', permissionsAny: [...manufacturingReads, 'production:create'] },
       // { name: 'CRM', href: '/crm', icon: '👥' },
       { name: 'Business Partners', href: '/parties', icon: '🤝', permission: 'parties:read' },
       { name: 'Warehouses', href: '/warehouses', icon: '🏬', permission: 'warehouses:read' },
       { name: 'Users', href: '/users', icon: '👤', permission: 'users:read' },
       { name: 'Settings', href: '/settings', icon: '⚙️', permissionsAny: ['settings:read', 'notifications:production:manage'] },
     ],
-    [isOwner, canReadInventory]
+    [isOwner, canReadInventory, canOpenManufacturing]
   );
 
   // Filter once per permissions change; no console.log here to avoid noise on hover re-renders.

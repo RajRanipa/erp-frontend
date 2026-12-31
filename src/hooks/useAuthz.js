@@ -29,6 +29,7 @@ export default function useAuthz() {
 
   return {
     can,
+    permissions,
     isOwner,
     role: role,
     permissions,

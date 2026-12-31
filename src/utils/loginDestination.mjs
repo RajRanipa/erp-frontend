@@ -1,3 +1,5 @@
+import { boardPlanReads, boardWorkReads } from './boardPermissions.mjs';
+
 // Follow only internal return paths. Middleware will check the destination's permissions.
 export function loginDestination(next, origin) {
   if (!next?.startsWith('/') || next.startsWith('//') || next.includes('\\')) return null;
@@ -13,5 +15,8 @@ export function defaultLoginRoute({ isOwner, permissions = [] }) {
     return '/sales-orders';
   }
   if (permissions.includes('gateway:read') || permissions.includes('gateway:full')) return '/inventory/operations';
+  if (boardWorkReads.some(key => permissions.includes(key)) || permissions.includes('board:full')) return '/manufacturing/work';
+  if (boardPlanReads.some(key => permissions.includes(key))) return '/manufacturing/orders';
+  if (permissions.includes('production:create') || permissions.includes('production:full')) return '/manufacturing/chopping';
   return '/dashboard';
 }

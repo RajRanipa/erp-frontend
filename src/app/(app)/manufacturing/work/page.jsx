@@ -7,6 +7,7 @@ import CustomInput from '@/Components/inputs/CustomInput';
 import ItemSelectInput from '@/Components/inputs/ItemSelectInput';
 import SubmitButton from '@/Components/buttons/SubmitButton';
 import StatusNotice from '@/Components/StatusNotice';
+import ProductionStatus from '@/Components/ProductionStatus';
 import useAuthz from '@/hooks/useAuthz';
 import { useWarehouses } from '@/hooks/useWarehouses';
 import { apiClient, getApiErrorMessage } from '@/lib/axiosInstance';
@@ -15,6 +16,8 @@ import { formatDate } from '@/utils/date.mjs';
 import { FulfillmentStatus, panel, salesRequestId, secondary, useSalesData } from '../../sales-orders/ui';
 
 const base = '/api/manufacturing';
+const searchIngredients = ({ search, limit }, signal) =>
+  apiClient.get(`${base}/board-work/ingredients`, { params: { search, limit }, signal });
 const families = ['BOARD', 'BLANKET', 'BULK', 'MODULE', 'PAPER'].map(value => ({ value, label: formatDisplayName(value.toLowerCase()) }));
 const priorities = [{ value: '1', label: 'First' }, { value: '2', label: 'Normal' }, { value: '3', label: 'Later' }];
 const reportFields = [['mixes', 'Mixing batches'], ['drawn', 'Drawn'], ['dried', 'Dried'],
@@ -67,14 +70,17 @@ function BoardWorkForm({ plan, warehouses, onClose, onSaved }) {
       {plan && <>
         <AdaptiveSelectInput label="Output warehouse" name="destination" options={warehouses} required
           value={destination || defaultWarehouse} onChange={event => setDestination(event.target.value)} />
-        <CustomInput label="Boards to draw" type="number" min="1" max={plan.line.suggestedQuantity} step="1"
+        <CustomInput label="Planned quantity" type="number" min="1" step="1"
           value={quantity} onChange={event => setQuantity(event.target.value)} required />
         <AdaptiveSelectInput label="Priority" name="priority" value={priority} options={priorities}
           onChange={event => setPriority(event.target.value)} required />
       </>}
     </fieldset>
+    {plan && <p className="text-sm text-secondary-text">
+      Suggested {plan.line.suggestedQuantity} {plan.line.baseUom} for this sale. You can plan extra Boards.
+    </p>}
     {!plan && materials.map(row => <div key={row.key} className="grid items-start gap-x-3 sm:grid-cols-[2fr_1fr_auto]">
-      <ItemSelectInput label="Ingredient" name={`ingredient-${row.key}`} filters={{ status: 'active', consumable: true, inventory: true }}
+      <ItemSelectInput label="Ingredient" name={`ingredient-${row.key}`} searchItems={searchIngredients}
         value={row.item?._id || ''} selectedItem={row.item} onItemChange={item => changeMaterial(row.key, { item })} required />
       <CustomInput label={`Actual quantity${row.item?.baseUom ? ` (${row.item.baseUom})` : ''}`} type="number" min="0.000001"
         step="any" value={row.quantity} onChange={event => changeMaterial(row.key, { quantity: event.target.value })} required />
@@ -93,38 +99,63 @@ function BoardWorkForm({ plan, warehouses, onClose, onSaved }) {
 export default function ProductionWorkPage() {
   const { can } = useAuthz();
   const { list } = useWarehouses({ minimal: false, enabled: can('warehouses:read') });
-  const [family, setFamily] = useState('BOARD');
+  const [selectedFamily, setFamily] = useState('');
   const [cursor, setCursor] = useState('');
   const [date, setDate] = useState('');
   const [editor, setEditor] = useState(null);
   const [savedId, setSavedId] = useState(null);
-  const accessible = can('production:read');
+  const [voiding, setVoiding] = useState(null);
+  const [voidReason, setVoidReason] = useState('');
+  const [voidError, setVoidError] = useState('');
+  const [voidBusy, setVoidBusy] = useState(false);
+  const canReadBoardWork = ['board:orders:read', 'board:mixing:read', 'board:reports:read'].some(can);
+  const familyOptions = families.filter(option => option.value === 'BOARD' ? canReadBoardWork : can('production:read'));
+  const family = familyOptions.some(option => option.value === selectedFamily) ? selectedFamily : familyOptions[0]?.value;
   const board = family === 'BOARD';
+  const canReadOrders = board ? can('board:orders:read') : can('production:read');
+  const canReadReport = board && can('board:reports:read');
+  const canReadMixing = board && can('board:mixing:read');
   const q = new URLSearchParams({ family, ...(cursor && { cursor }) });
-  const work = useSalesData(accessible ? `${base}/orders/sales-work?${q}` : null);
-  const report = useSalesData(accessible && board ? `${base}/board-work/day${date ? `?date=${date}` : ''}` : null);
+  const work = useSalesData(family && canReadOrders ? `${base}/orders/sales-work?${q}` : null);
+  const reportQuery = new URLSearchParams({ ...(date && { date }), ...(!canReadReport && { view: 'mixing' }) });
+  const report = useSalesData(canReadReport || canReadMixing ? `${base}/board-work/day?${reportQuery}` : null);
   const warehouses = list.filter(row => !row.status || row.status === 'active').map(row => ({ value: row._id, label: row.name || row.code }));
-  const canRecord = can('production:create') && can('warehouses:read');
+  const canPlan = board && can('board:plans:create') && can('warehouses:read');
+  const canRecordMix = canReadMixing && can('board:mixing:create') && can('warehouses:read');
+  async function voidMix(event) {
+    event.preventDefault();
+    setVoidBusy(true);
+    setVoidError('');
+    try {
+      await apiClient.delete(`${base}/board-work/mixes/${voiding}`, { data: { reason: voidReason } });
+      setVoiding(null);
+      await report.mutate();
+    } catch (error) {
+      setVoidError(getApiErrorMessage(error));
+    } finally {
+      setVoidBusy(false);
+    }
+  }
   const tasks = (work.data?.orders || []).flatMap(order => order.lines.filter(line => line.fulfillmentStatus !== 'AVAILABLE')
     .map(line => ({ order, line }))).sort((a, b) => (a.line.productionOrder?.priority ?? 2) - (b.line.productionOrder?.priority ?? 2)
       || (a.order.requestedDispatchDate || '9999').localeCompare(b.order.requestedDispatchDate || '9999'));
-  if (!accessible) return <StatusNotice severity="error">Production read access is required.</StatusNotice>;
+  if (!family) return <StatusNotice severity="error">Production work access is required.</StatusNotice>;
   return <div className="space-y-4">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-xl font-semibold">Production work</h1>
         <p className="text-sm text-secondary-text">Pending sales work by product family and priority.</p></div>
       <div className="flex gap-2">
         <button className={secondary} onClick={() => { work.mutate(); report.mutate(); }}>Refresh</button>
-        {board && canRecord && !editor && <button className={secondary} onClick={() => setEditor({ kind: 'mix' })}>Record Board mix</button>}
+        {canRecordMix && !editor && <button className={secondary} onClick={() => setEditor({ kind: 'mix' })}>Record Board mix</button>}
       </div>
     </header>
     <div className="max-w-xs">
-      <AdaptiveSelectInput label="Product family" name="family" value={family} options={families}
+      <AdaptiveSelectInput label="Product family" name="family" value={family} options={familyOptions}
         onChange={event => { if (event.target.value) setFamily(event.target.value); setCursor(''); setEditor(null); }} />
     </div>
     {editor && <BoardWorkForm key={editor.plan?.order._id || 'mix'} plan={editor.plan} warehouses={warehouses}
       onClose={() => setEditor(null)} onSaved={id => { setEditor(null); setSavedId(id); work.mutate(); report.mutate(); }} />}
-    {savedId && <StatusNotice>Board plan saved. <Link className="underline" href={`/manufacturing/orders/${savedId}`}>Open production plan</Link></StatusNotice>}
+    {savedId && <StatusNotice>Board plan saved. {can('board:plans:read') && <Link className="underline" href={`/manufacturing/orders/${savedId}`}>Open production plan</Link>}</StatusNotice>}
     {work.message && <StatusNotice severity="error">{work.message}</StatusNotice>}
     {work.data && !tasks.length && <StatusNotice>No pending tasks on this page.</StatusNotice>}
     {tasks.map(({ order, line }) => <article key={`${order._id}:${line.lineIndex}`} className={`${panel} flex flex-wrap justify-between gap-3`}>
@@ -140,10 +171,11 @@ export default function ProductionWorkPage() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <FulfillmentStatus status={line.fulfillmentStatus} />
-        {line.productionOrder && <Link className={secondary} href={`/manufacturing/orders/${line.productionOrder._id}`}>
+        <ProductionStatus status={line.productionOrder?.status} />
+        {line.productionOrder && can('board:plans:read') && <Link className={secondary} href={`/manufacturing/orders/${line.productionOrder._id}`}>
           {priorities.find(row => Number(row.value) === line.productionOrder.priority)?.label || 'Normal'} · {line.productionOrder.orderNo}
         </Link>}
-        {canRecord && line.canPlan && <button type="button" className={secondary}
+        {canPlan && line.canPlan && <button type="button" className={secondary}
           onClick={() => setEditor({ plan: { order, line } })}>Plan drawing</button>}
       </div>
     </article>)}
@@ -151,14 +183,14 @@ export default function ProductionWorkPage() {
       {cursor && <button className={secondary} onClick={() => setCursor('')}>First page</button>}
       {work.data?.nextCursor && <button className={secondary} onClick={() => setCursor(work.data.nextCursor)}>Next page</button>}
     </div>}
-    {board && <section className={`${panel} space-y-3`}>
-      <h2 className="font-semibold">Board work by day</h2>
+    {(canReadReport || canReadMixing) && <section className={`${panel} space-y-3`}>
+      <h2 className="font-semibold">{canReadReport ? 'Board work by day' : 'Board mixing history'}</h2>
       <CustomInput label="Factory date" type="date" value={date || report.data?.date || ''} parent_className="max-w-xs mb-0"
         onChange={event => setDate(event.target.value)} />
       {report.message && <StatusNotice severity="error">{report.message}</StatusNotice>}
       {report.data && <>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {reportFields.map(([field, label]) => <div key={field}><dt className="text-sm text-secondary-text">{label}</dt>
+          {reportFields.filter(([field]) => canReadReport || field === 'mixes').map(([field, label]) => <div key={field}><dt className="text-sm text-secondary-text">{label}</dt>
             <dd className="text-xl font-semibold">{report.data.totals[field]}</dd></div>)}
         </dl>
         {!!report.data.ingredients.length && <div><h3 className="font-medium">Ingredients issued</h3>
@@ -171,6 +203,16 @@ export default function ProductionWorkPage() {
               <p>{activityLabels[row.referenceType]} · {row.transactionNo}</p>
               <p className="text-secondary-text">{new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', timeStyle: 'short' }).format(new Date(row.effectiveAt))}
                 {row.createdBy?.fullName && ` · ${row.createdBy.fullName}`}</p>
+              {row.referenceType === 'BOARD_MIX' && can('board:mixing:delete') && (
+                voiding === row._id ? <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={voidMix}>
+                  <CustomInput label="Reason for voiding" name="voidReason" parent_className="mb-0 max-w-sm" required
+                    maxLength={500} value={voidReason} onChange={event => setVoidReason(event.target.value)} />
+                  <SubmitButton label="Void and restore ingredients" loading={voidBusy} disabled={!voidReason.trim()} />
+                  <button className={secondary} type="button" disabled={voidBusy} onClick={() => setVoiding(null)}>Keep mix</button>
+                  {voidError && <StatusNotice severity="error">{voidError}</StatusNotice>}
+                </form> : <button className="btn-border mt-2 text-red-600 dark:text-red-300" type="button"
+                  onClick={() => { setVoiding(row._id); setVoidReason(''); setVoidError(''); }}>Void mix</button>
+              )}
             </li>)}
           </ul>
         </details>}

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
 import { loginDestination } from './utils/loginDestination.mjs';
 import { operationsPermissions } from './utils/inventoryOperations.mjs';
+import { manufacturingReads } from './utils/boardPermissions.mjs';
 
 const ACCESS_COOKIE_NAME = 'accessToken';
 const JWT_SECRET = process.env.JWT_ACCESS_SECRET;
@@ -44,7 +45,8 @@ const ROUTE_PERM = [
   { route: '/procurement/invoices/new', perm: 'procurement:invoice' },
   { route: '/items', perm: OWNER_ONLY },
   { route: '/items/boms', perm: 'bom:read' },
-  { route: '/manufacturing', perm: 'manufacturing:read' },
+  { route: '/manufacturing', perm: manufacturingReads },
+  { route: '/manufacturing/chopping', perm: 'production:create' },
   { route: '/manufacturing/boms', perm: 'bom:read' },
   { route: '/manufacturing/recipes', perm: 'bom:read' },
   { route: '/crm', perm: 'crm:read' },
