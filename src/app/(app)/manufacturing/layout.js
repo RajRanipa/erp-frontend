@@ -16,6 +16,7 @@ export default function ManufacturingLayout({ children }) {
           {can('production:read') ? <NavLink href="/manufacturing/mixing-batches" matchPrefix>Mixing Batches</NavLink> : null}
           {can('production:create') ? <NavLink href="/manufacturing/chopping" matchPrefix>Chopping</NavLink> : null}
           {can('production:read') ? <NavLink href="/manufacturing/orders" matchPrefix>Production Orders</NavLink> : null}
+          {can('production:read') ? <NavLink href="/manufacturing/work" matchPrefix>Production Work</NavLink> : null}
         </nav>
         <div>
           {can('campaigns:create') ? (

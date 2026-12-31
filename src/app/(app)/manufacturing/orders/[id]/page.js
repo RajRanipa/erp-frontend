@@ -21,7 +21,7 @@ export default function ProductionOrderDetailPage({ params }) {
   const [order, setOrder] = useState(null);
   const [busy, setBusy] = useState('');
   const [draw, setDraw] = useState({ quantity: '', lotNo: '' });
-  const [inspection, setInspection] = useState({});
+  const [stageQuantities, setStageQuantities] = useState({});
 
   const load = useCallback(async () => {
     try {
@@ -43,6 +43,8 @@ export default function ProductionOrderDetailPage({ params }) {
       );
       Toast.success(response?.api?.message || 'Production Order updated');
       setOrder(response.data);
+      if (path === 'board/draw') setDraw({ quantity: '', lotNo: '' });
+      setStageQuantities({});
     } catch (error) {
       Toast.error(error?.response?.data?.message || 'Unable to update Production Order');
     } finally {
@@ -53,10 +55,9 @@ export default function ProductionOrderDetailPage({ params }) {
   if (!order) return <Loading variant="skeleton" className="h-64" />;
   const isBoardOrder = order.outputItemId?.familyId?.code === 'BOARD';
   const isModuleOrder = order.outputItemId?.familyId?.code === 'MODULE';
-  const hasReleaseMaterials = order.materials?.some(material => material.stage === 'RELEASE');
   let releaseLabel = 'Release & consume raw materials';
   if (isModuleOrder) releaseLabel = 'Release and issue Module materials';
-  if (isBoardOrder && !hasReleaseMaterials) releaseLabel = 'Release order';
+  if (isBoardOrder) releaseLabel = 'Release order';
 
   const lotColumns = [
     { key: 'lotNo', header: 'Lot' },
@@ -68,99 +69,33 @@ export default function ProductionOrderDetailPage({ params }) {
       header: 'Next action',
       render: lot => {
         if (!canUpdate) return 'View only';
-        if (lot.processStatus === 'DRAWN') {
-          return (
-            <SubmitButton
-              type="button"
-              label="Start drying"
-              loading={busy === `dry-${lot._id}`}
-              onClick={() => post('board/advance', {
-                lotId: lot._id,
-                toProcessStatus: 'DRYING',
-              }, `dry-${lot._id}`)}
-            />
-          );
-        }
-        if (lot.processStatus === 'DRYING') {
-          return (
-            <SubmitButton
-              type="button"
-              label="Drying complete"
-              loading={busy === `dried-${lot._id}`}
-              onClick={() => post('board/advance', {
-                lotId: lot._id,
-                toProcessStatus: 'DRIED_AWAITING_QC',
-              }, `dried-${lot._id}`)}
-            />
-          );
-        }
-        if (lot.processStatus === 'DRIED_AWAITING_QC' && lot.qualityStatus === 'HOLD') {
-          const values = inspection[lot._id] || { accepted: '', rejected: '' };
-          return (
-            <div className="flex min-w-[380px] items-start gap-2">
-              <CustomInput
-                name={`accepted-${lot._id}`}
-                placeholder="Accepted"
-                type="number"
-                min="0"
-                step="any"
-                value={values.accepted}
-                parent_className="mb-0"
-                onChange={event => setInspection(current => ({
-                  ...current,
-                  [lot._id]: { ...values, accepted: event.target.value },
-                }))}
-              />
-              <CustomInput
-                name={`rejected-${lot._id}`}
-                placeholder="Rejected"
-                type="number"
-                min="0"
-                step="any"
-                value={values.rejected}
-                parent_className="mb-0"
-                onChange={event => setInspection(current => ({
-                  ...current,
-                  [lot._id]: { ...values, rejected: event.target.value },
-                }))}
-              />
-              <SubmitButton
-                type="button"
-                label="Post QC"
-                loading={busy === `qc-${lot._id}`}
-                onClick={() => post('board/inspect', {
-                  lotId: lot._id,
-                  acceptedQuantity: Number(values.accepted || 0),
-                  rejectedQuantity: Number(values.rejected || 0),
-                }, `qc-${lot._id}`)}
-              />
-            </div>
-          );
-        }
-        if (lot.processStatus === 'DRIED_AWAITING_QC') {
-          return (
-            <SubmitButton
-              type="button"
-              label="Complete edging"
-              loading={busy === `edge-${lot._id}`}
-              onClick={() => post('board/advance', {
-                lotId: lot._id,
-                toProcessStatus: 'EDGED',
-              }, `edge-${lot._id}`)}
-            />
-          );
-        }
-        if (lot.processStatus === 'EDGED') {
-          return (
-            <SubmitButton
-              type="button"
-              label="Pack"
-              loading={busy === `pack-${lot._id}`}
-              onClick={() => post('board/pack', { lotId: lot._id }, `pack-${lot._id}`)}
-            />
-          );
-        }
-        return '—';
+        const steps = {
+          DRAWN: ['Start drying', 'advance', 'DRYING'],
+          DRYING: ['Drying complete', 'advance', 'DRIED_AWAITING_QC'],
+          DRIED_AWAITING_QC: ['Complete edging and sizing', 'advance', 'EDGED'],
+          EDGED: ['Pack', 'pack'],
+        };
+        const step = steps[lot.processStatus];
+        if (!step || !lot.onHandQuantity) return '—';
+        const quantity = Number(stageQuantities[lot._id] ?? lot.onHandQuantity);
+        const valid = Number.isInteger(quantity) && quantity > 0 && quantity <= lot.onHandQuantity;
+        const [label, action, toProcessStatus] = step;
+        const key = `${action}-${lot._id}`;
+        return <div className="flex flex-wrap items-end gap-2">
+          <CustomInput label="Quantity" name={`quantity-${lot._id}`} type="number" min="1"
+            max={lot.onHandQuantity} step="1" value={stageQuantities[lot._id] ?? lot.onHandQuantity}
+            parent_className="mb-0 w-24"
+            onChange={event => setStageQuantities(current => ({ ...current, [lot._id]: event.target.value }))} />
+          <SubmitButton type="button" label={label} loading={busy === key} disabled={!valid || Boolean(busy)}
+            onClick={() => post(`board/${action}`, { lotId: lot._id, quantity, toProcessStatus }, key)} />
+          {['EDGED', 'DRIED_AWAITING_QC'].includes(lot.processStatus) && (
+            <button type="button" className="btn-border" disabled={!valid || Boolean(busy)} onClick={async event => {
+              if (await Toast.promise(`Record ${quantity} rejected Boards?`, { focusTarget: event.currentTarget })) {
+                post('board/inspect', { lotId: lot._id, rejectedQuantity: quantity }, `reject-${lot._id}`);
+              }
+            }}>Record rejects</button>
+          )}
+        </div>;
       },
     },
   ];
@@ -241,7 +176,8 @@ export default function ProductionOrderDetailPage({ params }) {
           ]} data={order.directStripLots} rowKey={row => row._id} pagination={false} />
         </section>
       )}
-      {isBoardOrder && canUpdate && order.status === 'RELEASED' && !(order.outputLotIds || []).length && (
+      {isBoardOrder && canUpdate && ['RELEASED', 'IN_PROGRESS'].includes(order.status)
+        && order.actualOutputQuantity < order.plannedQuantity && (
         <form
           className="rounded-xl border border-white-100 p-4"
           onSubmit={event => {
@@ -258,8 +194,9 @@ export default function ProductionOrderDetailPage({ params }) {
               label="Drawn quantity"
               name="drawQuantity"
               type="number"
-              min="0.000001"
-              step="any"
+              min="1"
+              max={order.plannedQuantity - order.actualOutputQuantity}
+              step="1"
               value={draw.quantity}
               onChange={event => setDraw(current => ({ ...current, quantity: event.target.value }))}
               required
