@@ -21,7 +21,7 @@ export function salesRequestId() {
 
 export const statuses = {
   CONFIRMED: 'Confirmed · Awaiting dispatch', DISPATCH_ASSIGNED: 'Dispatch assigned',
-  DISPATCHED: 'Dispatched', CANCELLED: 'Cancelled',
+  PARTIALLY_DISPATCHED: 'Partially dispatched', DISPATCHED: 'Dispatched', CANCELLED: 'Cancelled',
 };
 
 export function OrderStatus({ order }) {

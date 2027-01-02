@@ -57,7 +57,7 @@ export default function SalesOrders() {
     </details>}
     <div className="flex flex-wrap justify-between gap-3">
       <label className="flex items-center gap-2 text-sm">Show <select value={awaiting ? 'awaiting' : 'all'} onChange={event => { setView(event.target.value === 'awaiting'); setCursors([]); }} className="min-h-10 rounded-lg border border-current/20 bg-transparent px-2">
-        <option value="awaiting">Awaiting dispatch</option><option value="all">All orders</option>
+        <option value="awaiting">Orders with quantity to assign</option><option value="all">All orders</option>
       </select></label>
       <button type="button" className={secondary} onClick={() => mutate()}>Refresh</button>
     </div>

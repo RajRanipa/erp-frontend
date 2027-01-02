@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Dialog from '@/Components/Dialog';
 import CustomInput from '@/Components/inputs/CustomInput';
@@ -90,6 +91,7 @@ export default function ItemDeletionPanel({ item }) {
         title="Permanent Item deletion"
         size="sm"
         side="center"
+        className="max-h-[90dvh]"
         closeOnOverlay={!deleting}
         closeOnEsc={!deleting}
         actions={(
@@ -120,14 +122,14 @@ export default function ItemDeletionPanel({ item }) {
           {checking && (
             <div className="flex items-center gap-2 text-sm text-secondary-text">
               <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              Checking inventory and manufacturing dependencies…
+              Checking linked documents and stock history…
             </div>
           )}
 
           {assessment && !assessment.allowed && (
             <div className="space-y-3 flex flex-col gap-2">
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
-                This Item cannot be deleted because ERP records depend on it.
+                This Item cannot be permanently deleted. See the reasons below.
               </div>
               <ul className="space-y-2 flex flex-col gap-2">
                 {assessment.blockers.map(blocker => (
@@ -135,7 +137,23 @@ export default function ItemDeletionPanel({ item }) {
                     key={blocker.code}
                     className="flex items-start justify-between gap-4 rounded-lg border border-white-100 p-3 text-sm"
                   >
-                    <span>{blocker.label}</span>
+                    <div className="min-w-0">
+                      <span>{blocker.label}</span>
+                      {blocker.documents?.length > 0 && (
+                        <ul className="mt-1 space-y-1">
+                          {blocker.documents.map(document => (
+                            <li key={document.id}>
+                              <Link href={document.href} className="break-words text-blue-600 underline dark:text-blue-400">
+                                {document.number}
+                              </Link>
+                            </li>
+                          ))}
+                          {blocker.count > blocker.documents.length && (
+                            <li className="text-secondary-text">+{blocker.count - blocker.documents.length} more</li>
+                          )}
+                        </ul>
+                      )}
+                    </div>
                     {blocker.code !== 'ITEM_IS_ACTIVE' && (
                       <span className="rounded-full bg-white-100 px-2 py-0.5 font-medium">
                         {blocker.count}
